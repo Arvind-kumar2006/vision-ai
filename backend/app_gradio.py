@@ -20,7 +20,19 @@ from typing import Optional
 
 import gradio as gr
 import numpy as np
+import torch
 from PIL import Image
+
+# ZeroGPU support for Hugging Face Spaces free tier
+try:
+    import spaces
+except ImportError:
+    class spaces:
+        @staticmethod
+        def GPU(fn=None, duration=None):
+            if fn is None:
+                return lambda f: f
+            return fn
 
 # huggingface_hub is used to download weights at startup (see download_weights())
 try:
@@ -150,6 +162,7 @@ log.info("All services loaded.")
 # ======================================================================
 # 1. IMAGE CAPTIONING
 # ======================================================================
+@spaces.GPU(duration=60)
 def caption_image(image: Image.Image, model: str = "blip",
                   beam_size: int = 3, max_len: int = 30) -> str:
     """Generate a caption for an uploaded image."""
@@ -158,6 +171,14 @@ def caption_image(image: Image.Image, model: str = "blip",
     image = image.convert("RGB")
     try:
         engine = caption_service.get(model)
+        # On ZeroGPU, ensure model is mapped to active CUDA context
+        if torch.cuda.is_available() and hasattr(engine, "device") and str(engine.device) == "cpu":
+            try:
+                engine.device = torch.device("cuda")
+                if hasattr(engine, "model") and engine.model is not None:
+                    engine.model = engine.model.to("cuda")
+            except Exception as e:
+                log.warning("Could not dynamically move %s to CUDA: %s", model, e)
         if not engine.ready:
             return f"⚠️ Caption model '{model}' is not available: {engine.error}"
         started = time.perf_counter()

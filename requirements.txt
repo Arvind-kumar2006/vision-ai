@@ -1,6 +1,7 @@
 # Hugging Face Spaces dependencies
 gradio>=4.44.0
 huggingface-hub>=0.24.0
+spaces
 
 # Deep learning & Captioning (BLIP / CATR / SAT)
 torch>=2.2
