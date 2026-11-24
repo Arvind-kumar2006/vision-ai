@@ -1,3 +1,15 @@
+---
+title: Vision AI - Image Captioning & Analysis
+emoji: 👁️
+colorFrom: blue
+colorTo: indigo
+sdk: gradio
+sdk_version: 4.44.0
+app_file: app.py
+pinned: false
+license: mit
+---
+
 # 🖼️ Vision AI Backend: captioning, prescriptions, food labels, plants
 
 FastAPI backend with four features:
