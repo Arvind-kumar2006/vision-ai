@@ -23,6 +23,39 @@ import numpy as np
 import torch
 from PIL import Image
 
+# ---------------------------------------------------------------------------
+# Gradio 4.44 ships gradio_client 1.3.0, whose JSON-schema -> Python type
+# helper crashes when a component schema contains a boolean (for example
+# ``additionalProperties: true``). That breaks ``get_api_info()`` and the
+# Space page. Upstream fix: gradio-app/gradio#11722.
+# ---------------------------------------------------------------------------
+try:
+    from gradio_client import utils as _gradio_client_utils
+
+    if not getattr(_gradio_client_utils, "_vision_ai_bool_schema_patch", False):
+        _original_get_type = _gradio_client_utils.get_type
+        _original_json_schema_to_python_type = (
+            _gradio_client_utils.json_schema_to_python_type
+        )
+
+        def _get_type_with_bool_schema(schema):
+            if isinstance(schema, bool):
+                return "boolean"
+            return _original_get_type(schema)
+
+        def _json_schema_to_python_type_with_bool_schema(schema):
+            if isinstance(schema, bool):
+                return "boolean"
+            return _original_json_schema_to_python_type(schema)
+
+        _gradio_client_utils.get_type = _get_type_with_bool_schema
+        _gradio_client_utils.json_schema_to_python_type = (
+            _json_schema_to_python_type_with_bool_schema
+        )
+        _gradio_client_utils._vision_ai_bool_schema_patch = True
+except Exception:  # pragma: no cover - only needed on Gradio 4.x
+    pass
+
 # ZeroGPU support for Hugging Face Spaces free tier
 try:
     import spaces
