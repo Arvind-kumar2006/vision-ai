@@ -362,11 +362,21 @@ curl https://arvind112-vision-ai.hf.space/api/health
 ```
 
 ### 2. Vercel
-Import the repository and deploy; `vercel.json` runs `npm install` and
-`npm run build` inside `frontend/` and publishes `frontend/dist`. The build
-env var `VITE_API_BASE_URL=https://arvind112-vision-ai.hf.space/api` is already
-in `vercel.json` (you can override it in the Vercel dashboard). If you use a
-custom domain, set the Space Secret `CORS_ORIGINS` to that origin.
+Import the repository and deploy. There are two equivalent configurations —
+Vercel reads **only** the `vercel.json` in the project's Root Directory:
+
+| Vercel Root Directory | Config file used | Commands / output |
+| --- | --- | --- |
+| Repo root (`./`, recommended) | root `vercel.json` | `cd frontend && npm install` / `npm run build`, output `frontend/dist` |
+| `frontend` | `frontend/vercel.json` | `npm install` / `npm run build`, output `dist` |
+
+Both files set the build-time env vars
+`VITE_API_BASE_URL=https://arvind112-vision-ai.hf.space/api` and
+`VITE_CAPTION_MODELS=blip,catr`. You can override them in the Vercel dashboard;
+after changing an env var you must **Redeploy** so Vite rebuilds with the new
+value. Verify after deploying that a Network request goes to the Space domain,
+not `<your-site>.vercel.app/api`. If you use a custom domain, set the Space
+Secret `CORS_ORIGINS` to that origin.
 
 > A free Space can pause when idle; the first request after a wake-up may take
 > a while while the models load. The React pages already show loading states.
