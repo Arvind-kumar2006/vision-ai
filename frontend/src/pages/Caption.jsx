@@ -89,7 +89,7 @@ function WordChips({ words, active, onActive }) {
 export default function Caption() {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
-  const [model, setModel] = useState('blip')
+  const [model, setModel] = useState(CAPTION_MODELS[0].id)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
@@ -97,10 +97,16 @@ export default function Caption() {
   const [copied, setCopied] = useState(false)
 
   // Follow the server's default model (BLIP) unless the visitor picks another.
+  // Ignore anything outside the picker so a server default change can't select a
+  // model we don't offer here.
   useEffect(() => {
     let live = true
     getHealth()
-      .then((h) => live && h?.caption_model && setModel((m) => (m === 'blip' ? h.caption_model : m)))
+      .then((h) => {
+        const serverModel = h?.caption_model
+        if (!live || !CAPTION_MODELS.some((m) => m.id === serverModel)) return
+        setModel((m) => (m === CAPTION_MODELS[0].id ? serverModel : m))
+      })
       .catch(() => {})
     return () => {
       live = false
@@ -249,7 +255,7 @@ export default function Caption() {
                   <ul className="list-disc space-y-1 pl-5 text-sm text-ink-2">
                     <li>A one-line description of the photo</li>
                     <li>For each word, where the model looked in the photo</li>
-                    <li>Three models to compare</li>
+                    <li>Two models to compare</li>
                   </ul>
                 )}
               </CardBody>
