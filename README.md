@@ -342,5 +342,36 @@ POST /api/plant/uses       {scientific_name, common_names, lang} -> medicinal us
 - Open Food Facts additives taxonomy (`data/product_label/additives.json`): ODbL.
 - OCR models (`weights/ocr/`, downloaded by `scripts/setup_ocr_models.py`): Apache-2.0.
 
+## 🌐 Deploy: Hugging Face backend + Vercel frontend
+
+The Hugging Face Space is the **backend**. It serves the REST API at `/api/*`
+and does all inference, OCR and third-party calls. The React app is a **static
+frontend**: Vercel only hosts `frontend/dist`, and the browser sends images and
+reads JSON directly from the Space. No Python, no server functions and no API
+keys are needed on Vercel.
+
+### 1. Hugging Face Space
+`app.py` creates one FastAPI app with the `/api/*` routes and mounts the old
+Gradio demo at `/` as a preview. Both use the same service instances, so models
+are loaded only once. Set the Space Secrets `GROQ_API_KEY`, `PLANTNET_API_KEY`
+(and optionally `OPENROUTER_API_KEY`, `CORS_ORIGINS`). Deploy from the
+`space-deploy` branch with `./deploy_hf.sh`, then check:
+
+```bash
+curl https://arvind112-vision-ai.hf.space/api/health
+```
+
+### 2. Vercel
+Import the repository and deploy; `vercel.json` runs `npm install` and
+`npm run build` inside `frontend/` and publishes `frontend/dist`. The build
+env var `VITE_API_BASE_URL=https://arvind112-vision-ai.hf.space/api` is already
+in `vercel.json` (you can override it in the Vercel dashboard). If you use a
+custom domain, set the Space Secret `CORS_ORIGINS` to that origin.
+
+> A free Space can pause when idle; the first request after a wake-up may take
+> a while while the models load. The React pages already show loading states.
+> Captioning via `/api/caption` runs on CPU so public visitors do not consume
+> ZeroGPU quota; the Gradio demo keeps its GPU decorator.
+
 ## 🧩 License
 This project is licensed under the [MIT License](LICENSE)

@@ -1,4 +1,7 @@
-const API_BASE = '/api'
+// Local dev: Vite proxies `/api` to the FastAPI backend. On Vercel this is
+// set to the Hugging Face Space API, e.g.
+// VITE_API_BASE_URL=https://arvind112-vision-ai.hf.space/api
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
 async function request(path, options) {
   const res = await fetch(`${API_BASE}${path}`, options)
