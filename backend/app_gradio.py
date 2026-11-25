@@ -20,7 +20,6 @@ from typing import Optional
 
 import gradio as gr
 import numpy as np
-import torch
 from PIL import Image
 
 # ---------------------------------------------------------------------------
@@ -197,24 +196,16 @@ log.info("All services loaded.")
 # ======================================================================
 # Keep duration as low as safely possible: ZeroGPU checks the requested
 # duration against the visitor's daily GPU quota, so 60s allows only ~5
-# captions/day for a free visitor. Captioning itself takes a few seconds.
-@spaces.GPU(duration=30)
-def caption_image(image: Image.Image, model: str = "blip",
-                  beam_size: int = 3, max_len: int = 30) -> str:
+# captions/day for a free visitor. In CPU mode (the Space default) no GPU
+# scheduling is needed at all, so the decorator is skipped.
+def _caption_image(image: Image.Image, model: str = "blip",
+                   beam_size: int = 3, max_len: int = 30) -> str:
     """Generate a caption for an uploaded image."""
     if image is None:
         return "⚠️ Please upload an image."
     image = image.convert("RGB")
     try:
         engine = caption_service.get(model)
-        # On ZeroGPU, ensure model is mapped to active CUDA context
-        if torch.cuda.is_available() and hasattr(engine, "device") and str(engine.device) == "cpu":
-            try:
-                engine.device = torch.device("cuda")
-                if hasattr(engine, "model") and engine.model is not None:
-                    engine.model = engine.model.to("cuda")
-            except Exception as e:
-                log.warning("Could not dynamically move %s to CUDA: %s", model, e)
         if not engine.ready:
             return f"⚠️ Caption model '{model}' is not available: {engine.error}"
         started = time.perf_counter()
@@ -230,6 +221,14 @@ def caption_image(image: Image.Image, model: str = "blip",
     except Exception as exc:
         log.exception("Caption generation failed")
         return f"❌ Error: {exc}"
+
+
+# Only use ZeroGPU when the engines actually run on CUDA.
+caption_image = (
+    spaces.GPU(duration=30)(_caption_image)
+    if os.getenv("CAPTION_DEVICE", "").strip().lower() != "cpu"
+    else _caption_image
+)
 
 
 # ======================================================================

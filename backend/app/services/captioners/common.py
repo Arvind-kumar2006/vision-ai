@@ -1,6 +1,7 @@
 """Helpers shared by the captioning engines."""
 from __future__ import annotations
 
+import os
 from typing import List, Sequence, Tuple
 
 import numpy as np
@@ -8,7 +9,18 @@ import torch
 
 
 def select_device() -> torch.device:
-    """CUDA, then Apple MPS, then CPU."""
+    """CUDA, then Apple MPS, then CPU.
+
+    CAPTION_DEVICE=cpu forces CPU even when ZeroGPU makes CUDA look available.
+    That lets public API users caption images without spending ZeroGPU quota.
+    """
+    forced = os.getenv("CAPTION_DEVICE", "").strip().lower()
+    if forced in {"cpu", "mps", "cuda"}:
+        if forced == "cuda" and not torch.cuda.is_available():
+            return torch.device("cpu")
+        if forced == "mps" and not (getattr(torch.backends, "mps", None) and torch.backends.mps.is_available()):
+            return torch.device("cpu")
+        return torch.device(forced)
     if torch.cuda.is_available():
         return torch.device("cuda")
     mps = getattr(torch.backends, "mps", None)

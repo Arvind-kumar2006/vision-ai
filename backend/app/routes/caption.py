@@ -1,5 +1,6 @@
 """Caption endpoint: upload an image, get a caption plus per-word attention maps."""
 import logging
+import os
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -27,11 +28,15 @@ try:
 except ImportError:  # ordinary FastAPI server, not a ZeroGPU Space
     spaces = None
 
-# The engines are created on `cuda` at startup (emulated by ZeroGPU). Any real
-# CUDA operation outside a GPU-decorated function is rejected by the Space, so
-# the API must go through the same wrapper as the Gradio demo. On a normal
-# server `spaces.GPU` is a no-op.
-_caption_gpu = spaces.GPU(duration=30)(_caption) if spaces is not None else _caption
+# When the engines are on `cuda`, ZeroGPU rejects real CUDA work outside a
+# decorated function, so the API must use the GPU wrapper. In CPU mode there is
+# no CUDA work and no per-visitor quota, so call the function directly.
+_cpu_mode = os.getenv("CAPTION_DEVICE", "").strip().lower() == "cpu"
+_caption_gpu = (
+    spaces.GPU(duration=30)(_caption)
+    if spaces is not None and not _cpu_mode
+    else _caption
+)
 
 
 @router.post("/caption", response_model=CaptionResponse)

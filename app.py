@@ -13,6 +13,10 @@ import os
 import sys
 from pathlib import Path
 
+# The Space runs captioning on CPU so public visitors don't need an HF token or
+# spend ZeroGPU quota. A Space variable can override this if GPU is wanted.
+os.environ.setdefault("CAPTION_DEVICE", "cpu")
+
 import gradio as gr
 import uvicorn
 from fastapi import FastAPI
