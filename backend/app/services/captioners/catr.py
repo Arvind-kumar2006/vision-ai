@@ -19,6 +19,7 @@ import logging
 import sys
 import threading
 import time
+import traceback
 from pathlib import Path
 
 import numpy as np
@@ -73,27 +74,42 @@ class CATRCaptioner:
             log.warning(self.error)
             return
         try:
-            from transformers import BertTokenizer
+            from transformers import BertTokenizer, BertTokenizerFast
 
             model, _ = catr_caption.build_model(CATRConfig())
             ckpt = torch.load(self.checkpoint_path, map_location="cpu", weights_only=True)
             model.load_state_dict(ckpt["model"] if "model" in ckpt else ckpt, strict=True)
             if self.tokenizer_dir.exists():
-                tokenizer = BertTokenizer.from_pretrained(str(self.tokenizer_dir))
+                if (self.tokenizer_dir / "vocab.txt").exists():
+                    tokenizer = BertTokenizer.from_pretrained(str(self.tokenizer_dir))
+                else:
+                    # The repo ships only tokenizer.json. transformers < 5 (used
+                    # on the Space) cannot build the slow BertTokenizer without
+                    # vocab.txt, so fall back to the fast tokenizer, which reads
+                    # tokenizer.json directly. Both produce identical ids.
+                    tokenizer = BertTokenizerFast.from_pretrained(str(self.tokenizer_dir))
             else:  # first run: fetch bert-base-uncased vocab (~230 KB) and keep a local copy
                 tokenizer = BertTokenizer.from_pretrained("bert-base-uncased")
+                self.tokenizer_dir.mkdir(parents=True, exist_ok=True)
                 tokenizer.save_pretrained(str(self.tokenizer_dir))
             self.model = model.to(self.device).eval()
             self.tokenizer = tokenizer
             self.vocab_size = tokenizer.vocab_size
             self.ready = True
-            self.caption(Image.new("RGB", (self.max_side, self.max_side), (128, 128, 128)),
-                         beam_size=self.default_beam_size, max_len=8)  # warm-up
+            try:
+                self.caption(Image.new("RGB", (self.max_side, self.max_side), (128, 128, 128)),
+                             beam_size=self.default_beam_size, max_len=8)  # warm-up
+            except Exception:
+                # A failed warm-up (e.g. no GPU at startup on ZeroGPU) must not
+                # disable the model; the first real request runs inside
+                # @spaces.GPU and can still succeed.
+                log.warning("CATR warm-up failed; model stays available", exc_info=True)
             log.info("CATR loaded on %s", self.device)
         except Exception as exc:
             self.ready = False
             self.error = f"Failed to load CATR: {exc}"
             log.exception(self.error)
+            log.error("CATR traceback:\n%s", traceback.format_exc())
 
     # ------------------------------------------------------------------
     def _preprocess(self, image: Image.Image) -> torch.Tensor:
