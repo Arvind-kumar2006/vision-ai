@@ -12,6 +12,22 @@ router = APIRouter(prefix="/api", tags=["caption"])
 log = logging.getLogger("backend.caption")
 
 
+def _caption(service, image, beam_size, max_len, model):
+    return service.caption(image, beam_size=beam_size, max_len=max_len, model=model)
+
+
+try:
+    import spaces  # type: ignore
+except ImportError:  # ordinary FastAPI server, not a ZeroGPU Space
+    spaces = None
+
+# The engines are created on `cuda` at startup (emulated by ZeroGPU). Any real
+# CUDA operation outside a GPU-decorated function is rejected by the Space, so
+# the API must go through the same wrapper as the Gradio demo. On a normal
+# server `spaces.GPU` is a no-op.
+_caption_gpu = spaces.GPU(duration=30)(_caption) if spaces is not None else _caption
+
+
 @router.post("/caption", response_model=CaptionResponse)
 def create_caption(
     request: Request,
@@ -39,7 +55,7 @@ def create_caption(
 
     started = time.perf_counter()
     try:
-        result = service.caption(image, beam_size=beam_size, max_len=max_len, model=model)
+        result = _caption_gpu(service, image, beam_size=beam_size, max_len=max_len, model=model)
     except Exception:
         log.exception("Caption generation failed")
         raise HTTPException(status_code=500, detail="Caption generation failed.")

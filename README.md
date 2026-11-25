@@ -370,8 +370,10 @@ custom domain, set the Space Secret `CORS_ORIGINS` to that origin.
 
 > A free Space can pause when idle; the first request after a wake-up may take
 > a while while the models load. The React pages already show loading states.
-> Captioning via `/api/caption` runs on CPU so public visitors do not consume
-> ZeroGPU quota; the Gradio demo keeps its GPU decorator.
+> Captioning via `/api/caption` uses the same `@spaces.GPU(duration=30)` wrapper
+> as the Gradio demo, so it is fast but consumes the visitor's ZeroGPU quota.
+> Anonymous visitors get about 2 minutes/day (≈4 captions); a logged-in free
+> account gets about 5 minutes/day. The other three features do not need GPU.
 
 ## 🧩 License
 This project is licensed under the [MIT License](LICENSE)
