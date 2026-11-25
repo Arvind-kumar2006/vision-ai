@@ -162,7 +162,10 @@ log.info("All services loaded.")
 # ======================================================================
 # 1. IMAGE CAPTIONING
 # ======================================================================
-@spaces.GPU(duration=60)
+# Keep duration as low as safely possible: ZeroGPU checks the requested
+# duration against the visitor's daily GPU quota, so 60s allows only ~5
+# captions/day for a free visitor. Captioning itself takes a few seconds.
+@spaces.GPU(duration=30)
 def caption_image(image: Image.Image, model: str = "blip",
                   beam_size: int = 3, max_len: int = 30) -> str:
     """Generate a caption for an uploaded image."""

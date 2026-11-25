@@ -1,12 +1,17 @@
 # Hugging Face Spaces dependencies
-gradio>=4.44.0
-huggingface-hub>=0.24.0
-spaces
+# Gradio 4.44 still imports huggingface_hub.HfFolder, which was removed in
+# huggingface-hub 1.0. Keep the Hub on 0.x and transformers on 4.x so pip
+# resolves a compatible set on the Space.
+gradio>=4.44.0,<5
+huggingface-hub>=0.34.0,<1.0
+spaces>=0.25.0
 
 # Deep learning & Captioning (BLIP / CATR / SAT)
-torch>=2.2
-torchvision>=0.17
-transformers>=4.44
+# ZeroGPU currently supports torch 2.8.0-2.13.0. If the Space image already
+# has a supported torch, pip leaves it alone; otherwise this installs one.
+torch>=2.8.0,<2.14.0
+torchvision>=0.23.0,<0.29.0
+transformers>=4.44,<5
 Pillow>=10.0
 numpy>=1.24
 PyYAML>=6.0
