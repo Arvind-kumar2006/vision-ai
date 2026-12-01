@@ -92,13 +92,20 @@ class MedicineItem(BaseModel):
     other_uses: List[str] = Field(default_factory=list)
     common_side_effects: List[str] = Field(default_factory=list)
     drug_class: Optional[str] = None
+    # Rebuild 2026-11-30 (open-source pipeline)
+    evidence: List[str] = Field(default_factory=list)   # "prescription line" | "BioBERT" | "drug dictionary"
+    composition: Optional[str] = None                   # generic ingredients of the product shown
+    dosage: Dict[str, object] = Field(default_factory=dict)          # dosage.normalize(): structured, plain text
+    dosage_checks: List[Dict[str, str]] = Field(default_factory=list)   # [{"level": warning|info, "text"}]
+    rxnorm: Dict[str, object] = Field(default_factory=dict)          # {"ingredients": [...], "clinical_drug": ...}
+    removed: bool = False                               # set by the person during review
 
 
 class PrescriptionResult(BaseModel):
     """Output of image -> preprocessing -> RapidOCR -> redaction -> AI -> medicine dataset (ADR-005)."""
 
     id: str
-    status: str = "ok"            # ok | unreadable (no text) | no_medicines (text, but no medicine lines) | ai_busy
+    status: str = "ok"            # ok | unreadable (no text) | no_medicines (text, but no medicine lines)
     message: Optional[str] = None
     medicines: List[MedicineItem] = Field(default_factory=list)
     already_taking: List[str] = Field(default_factory=list)   # "On Tab Ecosprin AV": not part of this prescription
@@ -107,6 +114,13 @@ class PrescriptionResult(BaseModel):
     ocr_lines: List[OcrLine] = Field(default_factory=list)
     lines_sent_to_ai: int = 0
     lines_kept_private: int = 0
-    timings: Dict[str, int] = Field(default_factory=dict)    # preprocess_ms, ocr_ms, ai_ms, match_ms, total_ms
+    timings: Dict[str, int] = Field(default_factory=dict)
+    diagnoses: List[Dict[str, object]] = Field(default_factory=list)   # [{"text", "as_written", "source", "icd10", "status"}]
+    allergies: Dict[str, object] = Field(default_factory=dict)         # {"status": found|none_known|not_written, "items"}
+    allergy_alerts: List[Dict[str, str]] = Field(default_factory=list) # cross-check: [{"medicine","allergy","level","text"}]
+    fhir: Dict[str, object] = Field(default_factory=dict)              # FHIR R4 Bundle
+    review_status: str = "draft"                                       # draft | reviewed
+    reviewed_at: Optional[str] = None
+    reader: Dict[str, object] = Field(default_factory=dict)            # which free components read this    # preprocess_ms, ocr_ms, ai_ms, match_ms, total_ms
     preprocessing: List[str] = Field(default_factory=list)
     ocr_engine: str = ""

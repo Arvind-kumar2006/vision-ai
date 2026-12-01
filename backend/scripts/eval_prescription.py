@@ -17,7 +17,9 @@ Per prescription:
     junk rows    listed medicines that match nothing in the truth
     strength     written strength read correctly
 
-    venv/bin/python scripts/eval_prescription.py [--only p5.jpg] [--json report.json] [--ai-cache DIR] [--no-ai]
+    venv/bin/python scripts/eval_prescription.py [--only p5.jpg] [--json report.json] [--no-rxnorm]
+
+Since 2026-11-30 the pipeline uses no LLM (PaddleOCR + BioBERT + drug dictionary, see pipeline.py).
 """
 from __future__ import annotations
 
@@ -118,18 +120,17 @@ def main() -> int:
     ap.add_argument("--truth", type=Path, default=EVAL_DIR / "ground_truth.json")
     ap.add_argument("--only", help="evaluate only this entry")
     ap.add_argument("--json", type=Path)
-    ap.add_argument("--ai-cache", type=Path, help="keep AI answers here so repeated runs make no new AI requests")
-    ap.add_argument("--no-ai", action="store_true")
+    ap.add_argument("--no-rxnorm", action="store_true", help="skip RxNorm lookups (no network)")
     args = ap.parse_args()
     if not args.truth.exists():
         print(f"No ground truth at {args.truth}. See this file's docstring.")
         return 1
     from PIL import Image
-    from model.common.llm import LLM
+    import os
+    if args.no_rxnorm:
+        os.environ["RXNORM"] = "off"
     from model.prescription.pipeline import PrescriptionPipeline
-    from scripts.eval_common import EvalLLM
-    llm = EvalLLM(args.ai_cache, LLM([]) if args.no_ai else None)
-    pipeline = PrescriptionPipeline(llm=llm)
+    pipeline = PrescriptionPipeline()
     entries = json.loads(args.truth.read_text())
     report = {}
     skipped = []
@@ -140,12 +141,11 @@ def main() -> int:
             skipped.append(key)   # ground truth not written yet
             continue
         image = Path(truth.get("image") or args.truth.parent / key).expanduser()
-        before = llm.requests + llm.cached
         t = time.perf_counter()
         r = pipeline.run(Image.open(image)).model_dump()
         ms = int((time.perf_counter() - t) * 1000)
         report[key] = {"split": truth.get("split", "unseen"), "status": r["status"], "latency_ms": ms, "timings": r["timings"],
-                       "ai_calls": llm.requests + llm.cached - before, "already_taking": r["already_taking"],
+                       "evidence": [m.get("evidence") for m in r["medicines"]], "already_taking": r["already_taking"],
                        "score": score(r, truth)}
         s = report[key]["score"]
         print(f"[{report[key]['split']}] {key}: identified {s['identified']}, to confirm {s['to_confirm']}, WRONG {s['wrong']}, "
@@ -158,7 +158,7 @@ def main() -> int:
     tot = lambda k: sum(v["score"]["_counts"][k] for v in report.values())
     n_meds = sum(v["score"]["medicines"] for v in report.values())
     summary = {"prescriptions": len(report), "medicines": n_meds, "identified": tot("identified"),
-               "to_confirm": tot("to_confirm"), "wrong": tot("wrong"), "found": tot("found"), "skipped": skipped, "ai_requests": llm.requests, "ai_cached_answers": llm.cached,
+               "to_confirm": tot("to_confirm"), "wrong": tot("wrong"), "found": tot("found"), "skipped": skipped,
                "by_split": {sp: sorted(k for k, v in report.items() if v["split"] == sp) for sp in ("tuned", "unseen")},
                "latency_ms_mean": round(statistics.mean(v["latency_ms"] for v in report.values())) if report else None}
     print(summary)

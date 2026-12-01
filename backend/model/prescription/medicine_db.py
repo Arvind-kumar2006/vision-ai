@@ -819,6 +819,54 @@ def variant_suffixes(name: str) -> set:
     return {t for t in re.findall(r"[a-z]+", (name or "").lower())} & VARIANT_SUFFIXES
 
 
+_UNIT_NUM = re.compile(r"(\d+(?:\.\d+)?)\s*(?:mg|mcg|µg|gm|g|ml|iu)\b")
+
+
+def norm_name(text: str) -> str:
+    """A product name reduced to what identifies it, so spelling/format noise compares equal:
+    'Tab. Dolo 650mg', 'DOLO 650 Tablet' and 'Dolo-650 tab' -> '650 dolo'. Form words, filler words, units and
+    word order are dropped; the brand, strengths and variant words are kept."""
+    low = _UNIT_NUM.sub(lambda mm: f" {mm.group(1)} ", (text or "").lower())
+    words = set()
+    for t in tokens(low):
+        if t in FORMS or t in IGNORED_WORDS:
+            continue
+        words.add(t[:-2] if t.endswith(".0") else t)
+    return " ".join(sorted(words))
+
+
+def refine_candidates(m: Dict[str, Any], written: "str | List[str]") -> Dict[str, Any]:
+    """Clean the candidate list shown to the person: drop candidates that are the same product after
+    normalising (same brand, strength and variant written differently), and put a candidate whose name is
+    exactly what was written first, marked ``exact``. When the written name matches one product exactly, the
+    other variants of the brand are only padding and are dropped."""
+    cands = m.get("candidates") or []
+    if not cands:
+        return m
+    seen, unique = set(), []
+    for c in cands:
+        key = norm_name(c.get("name"))
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(dict(c))
+    # every way the name was written (the vision read, the phone's OCR read, alternative brands), in order
+    targets = [t for t in (norm_name(w) for w in ([written] if isinstance(written, str) else written)) if t]
+    exact = next((c for t in targets for c in unique if norm_name(c["name"]) == t), None)
+    m = dict(m)
+    if exact is not None:
+        exact["exact"] = True
+        unique = [exact] + [c for c in unique if c is not exact]
+        m["exact_candidate"] = exact["name"]
+        if m.get("match_status") == "verify" and not m.get("variant_mismatch"):
+            # the written name is this product: keep it as the suggestion and drop the other brand variants
+            # (different strengths/forms) that were only added to fill the list
+            m["suggested_name"] = exact["name"]
+            keep_brand = brand_of(exact["name"])
+            unique = [exact] + [c for c in unique[1:] if brand_of(c["name"]) != keep_brand]
+    m["candidates"] = unique
+    return m
+
+
 def chosen_product(m: Dict[str, Any]) -> Optional[str]:
     if m.get("match_status") == "known_brand":
         return (m.get("known_brand") or {}).get("name")
@@ -903,6 +951,11 @@ def match_all(medicines: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Li
             m["notes"] = [*m["notes"], f"Matched through the alternative name '{best_name}'"]
         m = prefer_written_strength(m, item.get("strength"))
         m = check_variant(m, split_joined_variant(" ".join(names) if names else name, index) if index else name)
+        written = []
+        for n in dict.fromkeys([*(names or [name]), best_name]):
+            w = " ".join(x for x in (n, item.get("strength")) if x)
+            written.append(split_joined_variant(w, index) if index else w)
+        m = refine_candidates(m, written)
         add_uses(item, m)
         name = " / ".join(names) if len(names) > 1 else (names[0] if names else name)
         if item.get("strength") and item["strength"] not in name:
@@ -919,6 +972,7 @@ def match_all(medicines: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Li
         item["confidence"] = combined_confidence(item["reader_confidence"], m["match_status"],
                                                  m["match_score"], bool(item.get("in_ocr_text", True)))
         item["variant_mismatch"] = bool(m.get("variant_mismatch"))
+        item["exact_candidate"] = m.get("exact_candidate")
         item["confidence_level"], item["confidence_factors"] = confidence_level(item)
         notes.extend(m["notes"])
         out.append(item)

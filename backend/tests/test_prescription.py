@@ -1,8 +1,10 @@
-"""Prescription pipeline tests (ADR-005). No AI and no network: the OCR and the AI are fakes.
+"""Prescription pipeline tests (open-source rebuild 2026-11-30). No network: the OCR and BioBERT are fakes,
+RxNorm lookups are off.
 
     venv/bin/python -m unittest tests.test_prescription -v
 """
 import io
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -11,13 +13,16 @@ from unittest import mock
 from PIL import Image
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
+os.environ["RXNORM"] = "off"               # no network in tests
+os.environ["PRESCRIPTION_NER"] = "off"     # the real BioBERT is replaced by FakeNER where it matters
+os.environ["PRESCRIPTION_VISION"] = "0"    # no cloud vision calls in tests
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from model.common.llm import AI_BUSY_NOTE, LLM, Provider  # noqa: E402
+from model.common.llm import LLM, Provider  # noqa: E402
 from model.common.redact import lines_for_ai  # noqa: E402
 from model.prescription import medicine_db  # noqa: E402
-from model.prescription.extract import basic_medicines, ground, grounding_score, validate  # noqa: E402
+from model.prescription.extract import _name_like, basic_medicines, ground, grounding_score  # noqa: E402
 from model.prescription.pipeline import UNREADABLE, PrescriptionPipeline, mark_checks  # noqa: E402
 
 
@@ -231,25 +236,9 @@ class RedactionTests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# AI output: validation, grounding, check markers; basic parsing when the AI is busy
+# Rule extraction: grounding, check markers, OCR fix-ups, the medicine-line safety net
 # ---------------------------------------------------------------------------
 class ExtractTests(unittest.TestCase):
-    def test_validate_keeps_name_alternatives_strength_and_form_only(self):
-        out = validate({"medicines": [{"name": "Dothepin", "alternatives": "Prothiaden", "strength": "75 mg",
-                                       "form": "tablet", "frequency": "① रात", "duration": "8 months",
-                                       "confidence": 0.9}, {"name": ""}, "junk"],
-                        "already_taking": ["Ecosprin AV"]})
-        self.assertEqual(len(out["medicines"]), 1)
-        m = out["medicines"][0]
-        self.assertEqual((m["alternatives"], m["strength"], m["form"]), (["Prothiaden"], "75mg", "tablet"))
-        for gone in ("dosage", "frequency", "duration", "instructions"):
-            self.assertNotIn(gone, m)
-        self.assertNotIn("followup_date", out)
-        self.assertIsNone(validate({"medicines": [{"name": "Dolo", "strength": "1 tab"}]})["medicines"][0]["strength"])
-        self.assertEqual(out["already_taking"], ["Ecosprin AV"])
-        both = validate({"medicines": [{"name": "Ecosprin AV"}, {"name": "Dolo"}], "already_taking": ["Ecosprin AV"]})
-        self.assertEqual([m["name"] for m in both["medicines"]], ["Dolo"])   # already taking is not prescribed
-
     def test_ocr_fixups_and_ai_safety_net(self):
         from model.prescription.extract import fix_ocr
         self.assertEqual(fix_ocr("on7ab, Ecospuin Av"), "On Tab, Ecospuin Av")
@@ -314,11 +303,10 @@ class EntryNameTests(unittest.TestCase):
             self.assertIsNone(entry_name(text), text)
 
     def test_no_medicine_section_gives_a_clear_message(self):
-        llm, calls = fake_llm("{}")
-        r = PrescriptionPipeline(ocr=FakeOCR(["SOME HOSPITAL", "Temp.: Pulse:", "Fever since 2 days"]), llm=llm).run(page())
+        r = PrescriptionPipeline(ocr=FakeOCR(["SOME HOSPITAL", "Temp.: Pulse:", "Fever since 2 days"]),
+                                 ner=FakeNER()).run(page())
         self.assertEqual(r.status, "no_medicines")
         self.assertIn("no medicine lines were recognised", r.message)
-        self.assertEqual(calls.calls, [])
 
     def test_other_lines_are_never_medicine_entries(self):
         from model.prescription.extract import entry_name
@@ -488,16 +476,14 @@ class ConfidenceLevelTests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Pipeline with a fake OCR and a fake AI
+# Pipeline with a fake OCR and a fake BioBERT (open-source rebuild, no LLM)
 # ---------------------------------------------------------------------------
 P5_LINES = ["PSYCHIATRIC CLINIC", "रजि. क्र. 4967/2013", "Bula Paul Raipur", "69 Kgs", "On Tab Ecosprin AV",
             "1) Tab. Dothepin / Prothiaden 75mg", "① रात", "2) Tab. Clonazepam / Lonazep 2mg ① रात", "8 months",
             "21/8/25 3) Tab Zocalm 5mg SOS"]
-AI_JSON = """{"medicines": [
-  {"name": "Dothepin", "alternatives": ["Prothiaden"], "strength": "75mg", "form": "tablet", "confidence": 0.9},
-  {"name": "Clonazepam", "alternatives": ["Lonazep"], "strength": "2mg", "form": "tablet", "confidence": 0.9},
-  {"name": "Zocalm", "strength": "5mg", "confidence": 0.8}],
- "already_taking": ["Ecosprin AV"]}"""
+RX_LINES = ["City Clinic", "Name: Ravi Kumar Age 34 yrs", "Dx: Viral fever with URTI", "Allergic to: Penicillin", "Rx",
+            "1) Tab Dolo 650 1-0-1 x 5 days after food", "2) Tab Augmentin 625 Duo BD x 5 days",
+            "3) Tab Levofloxacm 500mg OD x 5 days", "4) Syp Ascoril LS 5 ml TDS", "Review after 5 days"]
 
 
 class FakeOCR:
@@ -511,19 +497,37 @@ class FakeOCR:
         return {"ok": bool(rows), "rows": rows, "lines": list(self.lines), "ms": 1, "error": None if rows else "no text found"}
 
 
-class FakeCompletions:
-    def __init__(self, text, error=None):
-        self.text, self.error, self.calls = text, error, []
+class FakeNER:
+    """BioBERT stand-in: tags the given words wherever they appear (case-insensitive)."""
+    available, enabled, error = True, True, None
 
-    def create(self, **kw):
-        self.calls.append(kw)
-        if self.error:
-            raise self.error
-        return mock.Mock(choices=[mock.Mock(message=mock.Mock(content=self.text))])
+    def __init__(self, drugs=(), diseases=()):
+        self.drug_words, self.disease_words = list(drugs), list(diseases)
+
+    def _find(self, texts, words):
+        out = []
+        for t in texts:
+            ents = []
+            for w in words:
+                i = t.lower().find(w.lower())
+                if i >= 0:
+                    ents.append({"text": t[i:i + len(w)], "score": 0.99, "start": i, "end": i + len(w)})
+            out.append(ents)
+        return out
+
+    def drugs(self, texts):
+        return self._find(texts, self.drug_words)
+
+    def diseases(self, texts):
+        return self._find(texts, self.disease_words)
+
+    def describe(self):
+        return {"engine": "fake BioBERT", "available": True}
 
 
-def fake_llm(text="{}", error=None):
-    c = FakeCompletions(text, error)
+def fake_llm(text="{}", error=None):   # still used by the shared LLM-client tests below
+    c = mock.Mock()
+    c.create = mock.Mock(return_value=mock.Mock(choices=[mock.Mock(message=mock.Mock(content=text))]))
     return LLM.with_client(mock.Mock(chat=mock.Mock(completions=c))), c
 
 
@@ -531,111 +535,163 @@ def page():
     return Image.new("RGB", (400, 600), "white")
 
 
+def rx(lines=RX_LINES, **ner):
+    ner = FakeNER(**ner) if ner else FakeNER(drugs=["Levofloxacm", "Penicillin"], diseases=["Viral fever"])
+    return PrescriptionPipeline(ocr=FakeOCR(lines), ner=ner).run(page())
+
+
 @unittest.skipUnless(HAS_DATASET, "Indian Medicine Dataset CSV missing")
 class PipelineTests(unittest.TestCase):
-    def test_full_result(self):
-        llm, calls = fake_llm(AI_JSON)
-        r = PrescriptionPipeline(ocr=FakeOCR(P5_LINES), llm=llm).run(page())
+    def test_full_result_without_any_ai(self):
+        r = rx()
         self.assertEqual(r.status, "ok")
-        self.assertEqual(len(calls.calls), 1)                                  # one AI call per scan
-        sent = calls.calls[0]["messages"][1]["content"]
-        for private in ("Bula Paul", "PSYCHIATRIC", "4967", "69 Kgs"):
-            self.assertNotIn(private, sent)                                    # header/patient never sent
-        self.assertIn("Dothepin", sent)
-        meds = {m.name: m for m in r.medicines}
-        self.assertEqual(set(meds), {"Dothepin", "Clonazepam", "Zocalm"})
-        self.assertEqual({n: m.strength for n, m in meds.items()}, {"Dothepin": "75mg", "Clonazepam": "2mg", "Zocalm": "5mg"})
-        self.assertEqual(meds["Dothepin"].match_status, "matched")
-        self.assertEqual(meds["Dothepin"].what_for, "Anxiety disorder and depression")
-        self.assertEqual(r.already_taking, ["Ecosprin AV"])
-        body = r.model_dump()
-        for gone in ("date", "doctor_reg_no", "followup_date", "general_instructions"):
-            self.assertNotIn(gone, body)
-        for gone in ("dosage", "frequency", "duration", "instructions"):
-            self.assertNotIn(gone, body["medicines"][0])
-        self.assertEqual(r.ai["provider"], "test")
-        self.assertFalse(any(l.sent_to_ai for l in r.ocr_lines if "Bula" in l.text))
+        self.assertIsNone(r.ai)
+        self.assertIsNone(r.reader["llm"])
+        meds = {m.read_as.split()[0]: m for m in r.medicines}
+        self.assertEqual(set(meds), {"Dolo", "Augmentin", "Levofloxacm", "Ascoril"})
+        self.assertEqual(meds["Dolo"].composition, "Paracetamol (650mg)")             # brand -> generic
+        self.assertIn("Levofloxacin", meds["Levofloxacm"].composition)                 # PDF: Levofloxacm -> Levofloxacin
+        self.assertIn("BioBERT", meds["Levofloxacm"].evidence)
+        self.assertEqual(meds["Dolo"].evidence, ["prescription line", "drug dictionary"])
+        self.assertEqual(meds["Dolo"].dosage["text"], "1 tablet, twice a day (morning and night), after food, for 5 days")
+        self.assertEqual(meds["Ascoril"].dosage["frequency_per_day"], 3)
+        self.assertNotIn("Ravi", " ".join(str(e) for e in r.fhir["entry"]))           # no personal detail in FHIR
 
-    def test_a_medicine_the_ai_left_out_is_still_listed_and_flagged(self):
-        no_zocalm = AI_JSON.replace(""",
-  {"name": "Zocalm", "strength": "5mg", "confidence": 0.8}]""", "]")
-        llm, _ = fake_llm(no_zocalm)
-        r = PrescriptionPipeline(ocr=FakeOCR(P5_LINES), llm=llm).run(page())
-        self.assertIn("Zocalm", [m.name for m in r.medicines])
-        self.assertTrue(any("didn't list it" in n for n in r.review_notes))
-        self.assertNotIn("Ecosprin", [m.name for m in r.medicines])   # already taking is not added back
+    def test_diagnosis_allergy_and_cross_check(self):
+        r = rx()
+        self.assertEqual([(d["text"].lower(), d["icd10"]["code"]) for d in r.diagnoses if d["icd10"]],
+                         [("viral fever", "B34.9"), ("urti", "J06.9")])
+        self.assertEqual(r.allergies["status"], "found")
+        self.assertEqual([(a["medicine"].split()[0], a["level"]) for a in r.allergy_alerts], [("Augmentin", "conflict")])
+        self.assertTrue(r.review_notes[0].startswith("Allergy warning"))
 
-    def test_the_ai_is_asked_for_identification_only(self):
-        lines = ["Rx", "1) Tab Dolo 650", "x — x — 1", "Night"]
-        llm, calls = fake_llm('{"medicines": [{"block": 1, "name": "Dolo", "strength": "650mg", "confidence": 0.9}]}')
-        r = PrescriptionPipeline(ocr=FakeOCR(lines), llm=llm).run(page())
-        self.assertEqual((r.medicines[0].name, r.medicines[0].strength), ("Dolo", "650mg"))
-        system, sent = calls.calls[0]["messages"][0]["content"], calls.calls[0]["messages"][1]["content"]
-        self.assertIn("MEDICINE 1:", sent)
-        for gone in ('"frequency"', '"duration"', '"dosage"', "followup_date", "DURATION EVIDENCE"):
-            self.assertNotIn(gone, system + sent)
+    def test_fhir_bundle_is_a_draft_until_reviewed(self):
+        r = rx()
+        types = [e["resource"]["resourceType"] for e in r.fhir["entry"]]
+        self.assertEqual(types.count("MedicationRequest"), 4)
+        self.assertIn("Condition", types)
+        self.assertIn("AllergyIntolerance", types)
+        self.assertEqual({e["resource"]["status"] for e in r.fhir["entry"] if e["resource"]["resourceType"] == "MedicationRequest"},
+                         {"draft"})
+        self.assertEqual(r.review_status, "draft")
+
+    def test_a_schedule_word_tagged_by_ner_never_becomes_a_medicine(self):
+        r = rx(["Rx", "Syp Ascoril LS 5 ml TDS"], drugs=["TDS", "Ascoril"])
+        self.assertEqual([m.read_as.split()[0] for m in r.medicines], ["Ascoril"])
+
+    def test_an_unknown_name_is_never_confirmed(self):
+        r = rx(["Rx", "Paracetamol 500 mg twice daily", "Qwertyzine 10 mg"], drugs=["Paracetamol", "Qwertyzine"])
+        by = {m.read_as.split()[0].lower(): m for m in r.medicines}
+        self.assertEqual(by["paracetamol"].match_status, "matched")
+        # an unknown word on a medicine-style line stays listed for the reviewer, never confirmed
+        self.assertIn(by["qwertyzine"].match_status, ("verify", "unmatched"))
+        r = rx(["Rx", "Advised Qwertyzine levels"], drugs=["Qwertyzine"])
+        self.assertEqual(r.medicines, [])                 # BioBERT alone, unknown to the dictionary: dropped
+
+    def test_dothepin_page_still_reads(self):
+        r = PrescriptionPipeline(ocr=FakeOCR(P5_LINES), ner=FakeNER()).run(page())
+        names = {m.name.lower().split()[0] for m in r.medicines}
+        self.assertTrue({"dothepin", "zocalm"} <= names, names)
+        self.assertEqual(r.already_taking, ["Ecosprin"])
+        self.assertFalse(any("Bula" in str(e) for e in r.fhir["entry"]))
 
     def test_no_text_means_unreadable(self):
-        llm, calls = fake_llm()
-        r = PrescriptionPipeline(ocr=FakeOCR([]), llm=llm).run(page())
+        r = PrescriptionPipeline(ocr=FakeOCR([]), ner=FakeNER()).run(page())
         self.assertEqual((r.status, r.message), ("unreadable", UNREADABLE))
         self.assertEqual(r.medicines, [])
-        self.assertEqual(calls.calls, [])
-
-    def test_both_ai_providers_busy_gives_dataset_matched_names(self):
-        first, second = FakeCompletions("", RuntimeError("429")), FakeCompletions("", RuntimeError("timeout"))
-        llm = LLM([Provider("OpenRouter", "m:free", mock.Mock(chat=mock.Mock(completions=first))),
-                   Provider("Groq", "q", mock.Mock(chat=mock.Mock(completions=second)))])
-        r = PrescriptionPipeline(ocr=FakeOCR(P5_LINES), llm=llm).run(page())
-        self.assertEqual((len(first.calls), len(second.calls)), (1, 1))       # each tried once
-        self.assertEqual((r.status, r.message), ("ai_busy", AI_BUSY_NOTE))
-        self.assertIn(AI_BUSY_NOTE, r.review_notes)
-        self.assertEqual({m.name.lower() for m in r.medicines} >= {"dothepin", "zocalm"}, True)
-        self.assertEqual(r.already_taking, ["Ecosprin"])
-        self.assertIsNone(r.ai)
-
-    def test_ai_answer_not_json_is_treated_as_busy(self):
-        llm, _ = fake_llm("Sorry, I can't help with that.")
-        r = PrescriptionPipeline(ocr=FakeOCR(P5_LINES), llm=llm).run(page())
-        self.assertEqual(r.status, "ai_busy")
 
     def test_low_confidence_lines_get_check_markers(self):
-        llm, _ = fake_llm(AI_JSON)
-        r = PrescriptionPipeline(ocr=FakeOCR(P5_LINES, conf=0.6), llm=llm).run(page())
-        self.assertTrue(all("strength" in m.checks for m in r.medicines))
+        r = PrescriptionPipeline(ocr=FakeOCR(RX_LINES, conf=0.6), ner=FakeNER()).run(page())
+        self.assertTrue(any("strength" in m.checks for m in r.medicines if m.strength))
         self.assertTrue(any("check" in n for n in r.review_notes))
 
 
-class FreeOnlyProviderTests(unittest.TestCase):
-    def test_paid_openrouter_model_is_never_used(self):
-        from model.common.llm import providers_from_env
-        ps = providers_from_env({"OPENROUTER_API_KEY": "k", "OPENROUTER_MODEL": "openai/gpt-5", "GROQ_API_KEY": "g"})
-        self.assertEqual([p.name for p in ps], ["Groq"])
-        ps = providers_from_env({"OPENROUTER_API_KEY": "k", "GROQ_API_KEY": "g"})
-        self.assertEqual([p.name for p in ps], ["OpenRouter", "Groq"])           # OpenRouter first, Groq backup
-        self.assertTrue(ps[0].model.endswith(":free"))
-        self.assertNotIn("k", repr(ps[0]))                                       # keys never in repr / logs
-        self.assertEqual(providers_from_env({}), [])
+class DosageTests(unittest.TestCase):
+    def test_common_schedules(self):
+        from model.prescription.dosage import normalize
+        d = normalize("Tab Dolo 650 1-0-1 x 5 days after food", "tablet")
+        self.assertEqual((d["frequency_per_day"], d["duration_days"], d["when"], d["dose"]), (2, 5, ["after food"], "1 tablet"))
+        self.assertEqual(normalize("Cap Omez 20 OD BBF")["when"], ["before food"])
+        self.assertEqual(normalize("Syp Ascoril 5 ml TDS x 1 week")["duration_days"], 7)
+        self.assertEqual(normalize("Tab Zocalm 5mg SOS")["as_needed"], True)
+        self.assertEqual(normalize("Tab Dolo 650mg")["duration_days"], None)          # 650 m(g) is not 650 months
+        self.assertEqual(normalize("Tab X 0-0-1", "tablet")["text"], "1 tablet, once a day (night)")
+        self.assertEqual(normalize("21/8/25 31 Tab zocalm 5mg SOS", "tablet")["dose"], None)   # 31 is a date
+
+    def test_daily_maximum_is_flagged_not_changed(self):
+        from model.prescription.dosage import normalize, validate
+        d = normalize("Tab Dolo 650 2 tabs QID", "tablet")
+        checks = validate({"name": "Dolo 650", "composition": "Paracetamol (650mg)"}, d)
+        self.assertTrue(any("5200 mg a day is above the usual adult maximum of 4000 mg" in c["text"] for c in checks))
+        self.assertEqual(validate({"name": "Dolo 650", "composition": "Paracetamol (650mg)"},
+                                  normalize("Tab Dolo 650 1-0-1", "tablet")), [])
+
+    def test_fhir_dosage(self):
+        from model.prescription.dosage import fhir_dosage, normalize
+        f = fhir_dosage(normalize("Tab Dolo 650 1-0-1 x 5 days after food", "tablet"))
+        self.assertEqual(f["timing"]["repeat"]["frequency"], 2)
+        self.assertEqual(f["timing"]["repeat"]["boundsDuration"]["value"], 5)
+        self.assertEqual(f["timing"]["repeat"]["when"], ["PC"])
+        self.assertEqual(f["doseAndRate"][0]["doseQuantity"], {"value": 1.0, "unit": "tablet"})
 
 
+class ClinicalTests(unittest.TestCase):
+    def test_allergy_list_and_no_known_allergy(self):
+        from model.prescription.clinical import allergies
+        a = allergies(["Allergic to: sulfa drugs, NSAIDs"], FakeNER())
+        self.assertEqual({i["class"] for i in a["items"]}, {"sulfonamide", "nsaid"})
+        self.assertEqual(allergies(["NKDA"], FakeNER())["status"], "none_known")
+        self.assertEqual(allergies(["Tab Cetirizine 10mg for allergy"], FakeNER())["status"], "not_written")
+
+    def test_cross_check_levels(self):
+        from model.prescription.clinical import cross_check
+        meds = [{"name": "Augmentin", "composition": "Amoxycillin (500mg) + Clavulanic Acid (125mg)"},
+                {"name": "Taxim-O", "composition": "Cefixime (200mg)"}, {"name": "Dolo", "composition": "Paracetamol (650mg)"}]
+        alerts = cross_check(meds, {"items": [{"substance": "penicillin", "class": "penicillin"}]})
+        self.assertEqual([(a["medicine"], a["level"]) for a in alerts], [("Augmentin", "conflict"), ("Taxim-O", "caution")])
+
+    @unittest.skipUnless((BACKEND_ROOT / "data/medical/icd10cm_codes.txt").exists(), "run scripts/setup_medical_models.py")
+    def test_icd10_codes(self):
+        from model.prescription.clinical import icd10_for
+        self.assertEqual(icd10_for("htn")["code"], "I10")
+        self.assertEqual(icd10_for("acute bronchitis")["code"], "J20.9")
+        self.assertIsNone(icd10_for("xq"))
+
+
+@unittest.skipUnless(HAS_DATASET, "Indian Medicine Dataset CSV missing")
 class PrescriptionAPITests(unittest.TestCase):
-    def test_routes(self):
+    def test_read_then_review(self):
         from fastapi.testclient import TestClient
         from app.main import app
         from app.services.prescription_service import PrescriptionService
-        llm, _ = fake_llm(AI_JSON)
         with TestClient(app) as client:
             old = app.state.prescription_service
             try:
-                app.state.prescription_service = PrescriptionService(PrescriptionPipeline(ocr=FakeOCR(P5_LINES), llm=llm))
+                app.state.prescription_service = PrescriptionService(
+                    PrescriptionPipeline(ocr=FakeOCR(RX_LINES), ner=FakeNER(drugs=["Penicillin"])))
                 buf = io.BytesIO()
                 page().save(buf, format="JPEG")
                 r = client.post("/api/prescription", files={"file": ("p.jpg", buf.getvalue(), "image/jpeg")})
                 self.assertEqual(r.status_code, 200, r.text)
                 body = r.json()
-                self.assertEqual(len(body["medicines"]), 3)
-                self.assertNotIn("patient_name", body)
-                for gone in (f"/api/prescription/{body['id']}/chat", f"/api/prescription/{body['id']}/values", f"/api/prescription/{body['id']}/fill-gaps"):
+                self.assertEqual(body["review_status"], "draft")
+                aug = next(i for i, m in enumerate(body["medicines"]) if m["read_as"].startswith("Augmentin"))
+                dolo = next(i for i, m in enumerate(body["medicines"]) if m["read_as"].startswith("Dolo"))
+                rv = client.post(f"/api/prescription/{body['id']}/review",
+                                 json={"medicines": [{"index": aug, "remove": True},
+                                                     {"index": dolo, "dosage": "1-1-1 x 3 days"}]})
+                self.assertEqual(rv.status_code, 200, rv.text)
+                done = rv.json()
+                self.assertEqual(done["review_status"], "reviewed")
+                self.assertEqual(done["allergy_alerts"], [])                        # the clashing medicine was removed
+                self.assertEqual(done["medicines"][dolo]["dosage"]["frequency_per_day"], 3)
+                reqs = [e["resource"] for e in done["fhir"]["entry"] if e["resource"]["resourceType"] == "MedicationRequest"]
+                self.assertEqual(len(reqs), len(body["medicines"]) - 1)
+                self.assertEqual({q["status"] for q in reqs}, {"active"})
+                self.assertEqual(client.post("/api/prescription/nope/review", json={}).status_code, 404)
+                self.assertEqual(client.post(f"/api/prescription/{body['id']}/review",
+                                             json={"medicines": [{"index": 99}]}).status_code, 422)
+                for gone in (f"/api/prescription/{body['id']}/chat", f"/api/prescription/{body['id']}/fill-gaps"):
                     self.assertIn(client.post(gone, json={}).status_code, (404, 405))
                 self.assertEqual(client.post("/api/prescription", files={"file": ("x.txt", b"hi", "text/plain")}).status_code, 415)
             finally:
@@ -720,7 +776,7 @@ class RealPhotoRegressionTests(unittest.TestCase):
                          [("Rx", 0), ("Tab. Enzoflam 1-0-1x5days", 100), ("1-0-0x5days", 230)]]
                 return {"ok": True, "rows": boxes, "boxes": boxes, "ms": 1, "rotated": 0}
 
-        pipe = PrescriptionPipeline(ocr=StripOCR(), llm=LLM([]))
+        pipe = PrescriptionPipeline(ocr=StripOCR(), ner=FakeNER())
         bgr = np.full((400, 800, 3), 255, np.uint8)
         from model.prescription.layout import reconstruct_rows
         rows, _ = reconstruct_rows(pipe.ocr.read(bgr)["boxes"], 800)
@@ -801,26 +857,12 @@ class RateLimitRetryTests(unittest.TestCase):
         self.assertEqual(create.call_count, 1)
 
 
-class AINameGuardTests(unittest.TestCase):
-    def test_placeholder_and_instruction_names_are_dropped(self):
-        out = validate({"medicines": [{"name": "Unknown", "strength": "300mg"}, {"name": "In case If fever"},
-                                      {"name": "Dolo 650"}, {"name": "Pan D"}]})
-        self.assertEqual([m["name"] for m in out["medicines"]], ["Dolo 650", "Pan D"])
-
-
-class UngroundedNameTests(unittest.TestCase):
-    def test_lab_tests_are_not_medicines(self):
-        out = validate({"medicines": [{"name": "CBC / CKMB / Pro-BNP / Troponin"}, {"name": "Complete course"},
-                                      {"name": "Montair FX"}]})
-        self.assertEqual([m["name"] for m in out["medicines"]], ["Montair FX"])
-
-    @unittest.skipUnless(HAS_DATASET, "Indian Medicine Dataset CSV missing")
-    def test_an_ai_name_not_in_the_text_is_never_confirmed(self):
-        llm, _ = fake_llm('{"medicines": [{"block": 1, "name": "Dothepin", "strength": "75mg"}, '
-                          '{"block": 2, "name": "Risperidone"}], "already_taking": []}')
-        r = PrescriptionPipeline(ocr=FakeOCR(["Rx", "Tab Dothepin 75mg 0-0-1", "Tab Xyzqw 2mg"]), llm=llm).run(page())
-        risp = next(m for m in r.medicines if m.name == "Risperidone")
-        self.assertEqual((risp.match_status, risp.confidence_level), ("verify", "low"))
+class NameGuardTests(unittest.TestCase):
+    def test_placeholder_instruction_and_lab_test_names_are_not_medicines(self):
+        for bad in ("Unknown", "In case If fever", "CBC / CKMB / Pro-BNP / Troponin", "Complete course"):
+            self.assertFalse(_name_like(bad), bad)
+        for good in ("Dolo 650", "Pan D", "Montair FX"):
+            self.assertTrue(_name_like(good), good)
 
 
 # ---------------------------------------------------------------------------
@@ -889,3 +931,74 @@ class IdentificationGuardTests(unittest.TestCase):
         self.assertEqual(level("Zerodol PT"), "high")
         self.assertEqual(level("Sizodon"), "low")             # plain Sizodon: which strength?
         self.assertEqual(level("Augmentin 625 Duo"), "high")  # the strength is part of the written name
+
+
+# ---------------------------------------------------------------------------
+# Row-by-row listing (indian_rx_test, 2026-12-01): the OCR read these lines; the listing must not drop them
+# ---------------------------------------------------------------------------
+@unittest.skipUnless(HAS_DATASET, "Indian Medicine Dataset CSV missing")
+class RowListingTests(unittest.TestCase):
+    def names(self, lines):
+        from model.prescription.extract import list_rows, split_merged_entries
+        rows = split_merged_entries([{"text": t, "confidence": 0.9} for t in lines])
+        return [m["name"] for m in list_rows(rows)]
+
+    def test_real_lines_are_listed(self):
+        got = self.names(["C Neurokind plus", "TAB ZING 50 mg once a day", "—Nodosin 1BD.", "Nicardia R 20 tid",
+                          "Rantac 150 B△", "Las|×40 bb", "T-mimic eye drops 1 drop BD"])
+        for want in ("Neurokind plus", "ZING", "Nodosin", "Nicardia R", "Rantac", "Las"):
+            self.assertIn(want, got)
+
+    def test_two_medicines_on_one_ocr_line_are_split(self):
+        got = self.names(["·TAB CETRIZINE 10mg Once a day. SYRUP ALEX 2 Tea spoon 3 times a day."])
+        self.assertEqual(got, ["CETRIZINE", "ALEX"])
+
+    def test_prose_vitals_and_durations_are_not_medicines(self):
+        self.assertEqual(self.names(["Call me if any problem", "Review after 2 weeks", "Weight 69 Kgs",
+                                     "BP-140/90 PR 80", "TAB In case If fever", "Age 30 yrs"]), [])
+        from model.prescription.extract import plain_word_name
+        self.assertEqual(plain_word_name("Headache x", "36 Headache x 3 days"), "")      # ordinary word: dropped
+        self.assertIsNone(plain_word_name("Nodosin", "—Nodosin 1BD."))                   # brand: kept as is
+
+    def test_lines_sharing_an_ingredient_are_not_duplicates(self):
+        r = rx(["Rx", "TAB VITAMIN C one gram once a day", "TAB ZING 50 mg once a day"], drugs=[])
+        self.assertEqual(len(r.medicines), 2)          # ZING (zinc + vitamin C) is its own line, not a duplicate
+
+
+class VisionMergeTests(unittest.TestCase):
+    """The cloud vision reading is merged with the OCR medicines, never trusted alone (no network here)."""
+
+    def test_parse_reply_shapes(self):
+        from model.prescription.vision import parse
+        out = parse({"medicines": [{"name": "Tab. Lasix", "strength": "40 mg", "legible": "false"}, "Pan 40", {"x": 1}]})
+        self.assertEqual([m["name"] for m in out], ["Lasix", "Pan 40"])
+        self.assertFalse(out[0]["legible"])
+        self.assertTrue(out[1]["legible"])
+        self.assertEqual(parse({"items": [{"drug": "Dolo"}]})[0]["name"], "Dolo")
+
+    def test_same_medicine_gets_vision_name_and_keeps_ocr_name(self):
+        from model.prescription.pipeline import merge_vision
+        meds = [{"name": "Lasx", "alternatives": [], "as_written": "Tab Lasx 40mg 1-0-0", "evidence": ["prescription line"]}]
+        out = merge_vision(meds, [{"name": "Lasix", "strength": "40 mg", "form": "tablet", "line": "Tab Lasix 40mg"}], [])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["name"], "Lasix")
+        self.assertIn("Lasx", out[0]["alternatives"])
+        self.assertEqual(out[0]["evidence"], ["prescription line", "vision model"])
+        self.assertEqual(out[0]["strength"], "40 mg")
+
+    def test_new_vision_medicine_must_be_checked(self):
+        from model.prescription.pipeline import merge_vision
+        out = merge_vision([], [{"name": "Pantocid", "strength": "40", "form": None, "line": "Pantocid 40 OD",
+                                 "legible": False}], [])
+        self.assertEqual(out[0]["evidence"], ["vision model"])
+        self.assertEqual(out[0]["checks"], ["name"])
+        self.assertLess(out[0]["confidence"], 0.6)
+
+    def test_crop_is_only_the_medicine_section(self):
+        import numpy as np
+        from model.prescription.vision import medicine_crop
+        page = np.zeros((1000, 600, 3), dtype=np.uint8)
+        crop, rect = medicine_crop(page, [{"box": [20, 400, 300, 420]}, {"box": [20, 440, 300, 460]}])
+        self.assertEqual(rect, (0, 370, 600, 520))
+        self.assertEqual(crop.shape[:2], (150, 600))
+        self.assertIsNone(medicine_crop(page, []))
