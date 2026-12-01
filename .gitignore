@@ -23,6 +23,9 @@ frontend/dist/
 
 # Model weights (large; see backend/README.md to recreate)
 backend/weights/ocr/
+backend/weights/biobert/
+backend/weights/minilm/
+backend/data/medical/icd10cm_codes.txt
 backend/weights/*.pth
 backend/weights/*.pth.tar
 *.pth
@@ -47,3 +50,12 @@ backend/data/eval/product_labels/*
 # 250k Medicines Usage, Side Effects and Substitutes (CC BY-SA 4.0): raw download, 89 MB, not committed.
 # The small derived lookup data/medicines/uses_by_ingredient.json IS committed (CC BY-SA 4.0).
 backend/data/medicines/250k_raw/
+
+# Large int8 BioBERT weights (recreate with backend/scripts/setup_medical_models.py; upload to Hugging Face instead)
+backend/weights/biobert_int8/
+
+# Private test data and local notes
+indian_rx_test/
+mobile/screen_photo/
+backend/data/product_label/prd_01.jpg
+claude/

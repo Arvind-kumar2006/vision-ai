@@ -1,5 +1,5 @@
 ---
-title: Vision AI - Image Captioning & Analysis
+title: Pehchaan - Image Captioning & Analysis
 emoji: 👁️
 colorFrom: blue
 colorTo: indigo
@@ -10,7 +10,7 @@ pinned: false
 license: mit
 ---
 
-# 🖼️ Vision AI Backend: captioning, prescriptions, food labels, plants
+# 🖼️ Pehchaan Backend: captioning, prescriptions, food labels, plants
 
 FastAPI backend with four features:
 
@@ -110,7 +110,7 @@ cp .env.example .env                                       # then add OPENROUTER
 ```
 
 The app never downloads OCR models while running; without them the prescription and label pages report
-"not available" and point to `setup_ocr_models.py`. Docker: `docker build -t vision-ai-backend .` does all of this
+"not available" and point to `setup_ocr_models.py`. Docker: `docker build -t pehchaan-backend .` does all of this
 (headless OpenCV on Linux).
 
 Put the captioning weights in `weights/`. They are git-ignored. To recreate them:
