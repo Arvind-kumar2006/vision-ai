@@ -1,0 +1,65 @@
+{
+  "expo": {
+    "name": "Pehchaan",
+    "slug": "vision-ai-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "pehchaan",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.visionai.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pehchaan uses your photos to analyse the images you choose.",
+          "cameraPermission": "Pehchaan uses the camera so you can photograph what you want to analyse.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#1e4f91",
+          "dark": {
+            "backgroundColor": "#1e4f91"
+          }
+        }
+      ],
+      "expo-sqlite",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ac9b8c7e-4e3e-4d59-9713-a858370fba0b"
+      }
+    },
+    "owner": "mr.chakeniya"
+  }
+}
