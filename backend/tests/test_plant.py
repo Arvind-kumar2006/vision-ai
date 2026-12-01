@@ -205,3 +205,49 @@ class TranslationTests(unittest.TestCase):
         r = plant.build_result([result("Azadirachta indica", 0.9)], "leaf", 1)
         self.assertEqual(r["guide"]["translations"]["kn"]["common_name"], "ಬೇವು")
         self.assertEqual(r["guide"]["translations"]["hi"]["common_name"], "नीम")
+
+
+class PersistentCacheAndCuratedTests(unittest.TestCase):
+    def test_answer_survives_restart_without_new_ai_call(self):
+        import tempfile
+        from model.plant.uses import PlantUses
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "plant_uses.json"
+            first = FakeLLM(UsesTests.REPLY)
+            PlantUses(first, cache_file=path).get("Mentha x piperita")
+            self.assertTrue(path.is_file())
+            second = FakeLLM(UsesTests.REPLY)          # a new server process
+            r = PlantUses(second, cache_file=path).get("MENTHA X PIPERITA")
+            self.assertEqual((r["status"], second.calls), ("ok", 0))
+
+    def test_busy_answer_not_written_to_disk(self):
+        import tempfile
+        from model.plant.uses import PlantUses
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "plant_uses.json"
+            PlantUses(FakeLLM(busy=True), cache_file=path).get("Aloe vera")
+            self.assertFalse(path.exists())
+
+    def test_curated_file_used_before_ai(self):
+        import json
+        import tempfile
+        from model.plant.uses import PlantUses, load_curated
+        doc = {"source": {"name": "Test source", "url": "https://example.org", "licence": "CC0"},
+               "plants": {"Aloe vera": {"summary": "Gel used on skin.", "parts_used": ["Leaf gel"],
+                                        "uses": [{"use": "Minor burns", "detail": "Gel on skin.",
+                                                  "evidence": "moderate"}],
+                                        "safety": ["Latex is a strong laxative."], "toxic": False}}}
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "test.json").write_text(json.dumps(doc), encoding="utf-8")
+            (Path(d) / "broken.json").write_text("{not json", encoding="utf-8")
+            llm = FakeLLM(UsesTests.REPLY)
+            r = PlantUses(llm, curated=load_curated(Path(d))).get("aloe VERA")
+        self.assertEqual(llm.calls, 0)
+        self.assertEqual(r["source"]["provider"], "curated")
+        self.assertEqual(r["source"]["licence"], "CC0")
+        self.assertEqual(r["uses"][0]["use"], "Minor burns")
+        self.assertTrue(r["known_medicinal"])
+
+    def test_missing_curated_folder_is_empty(self):
+        from model.plant.uses import load_curated
+        self.assertEqual(load_curated(Path("/nonexistent/plant_curated")), {})
