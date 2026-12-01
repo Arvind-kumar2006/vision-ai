@@ -45,7 +45,7 @@ from backend.app.routes import (  # noqa: E402
 )
 
 app = FastAPI(
-    title="Vision AI API",
+    title="Pehchaan API",
     version="1.0.0",
     description="Image captioning, prescription reading, food labels and plant identification.",
 )

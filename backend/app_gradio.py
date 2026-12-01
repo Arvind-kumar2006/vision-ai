@@ -130,7 +130,7 @@ def download_weights():
         import urllib.request
         req = urllib.request.Request(
             CATR_OFFICIAL_URL,
-            headers={"User-Agent": "VisionAI-Spaces/1.0"}
+            headers={"User-Agent": "Pehchaan-Spaces/1.0"}
         )
         with urllib.request.urlopen(req) as response, open(catr_pth, "wb") as out_file:
             total_size = int(response.info().get("Content-Length", 0))
@@ -294,10 +294,10 @@ def identify_plant(image: Image.Image, organ: str = "auto") -> str:
 # ======================================================================
 # BUILD THE GRADIO APP
 # ======================================================================
-with gr.Blocks(title="Vision AI – Image Captioning & Analysis", theme=gr.themes.Soft()) as demo:
+with gr.Blocks(title="Pehchaan – Image Captioning & Analysis", theme=gr.themes.Soft()) as demo:
     gr.Markdown(
         """
-        # 🧠 Vision AI — Image Captioning & Analysis
+        # 🧠 Pehchaan — Image Captioning & Analysis
         Upload an image and choose a feature below.  Runs captioning models (BLIP / SAT / CATR),
         prescription reading, food-label interpretation, and plant identification.
         """

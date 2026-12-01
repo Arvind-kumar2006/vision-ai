@@ -3,6 +3,7 @@ from fastapi import APIRouter, Request
 
 from ..schemas import HealthResponse
 from model.common.llm import default_llm
+from model.product_label.vlm_extractor import providers as vlm_providers
 from ..services.caption_service import LABELS
 
 router = APIRouter(prefix="/api", tags=["health"])
@@ -27,7 +28,8 @@ def health(request: Request) -> HealthResponse:
             "product_label": getattr(getattr(request.app.state, "product_label_service", None), "status", "unavailable"),
             "plant": getattr(getattr(request.app.state, "plant_service", None), "status", "unavailable"),
         },
-        ai={"providers": default_llm().describe()},   # provider order and models (never keys)
+        ai={"providers": default_llm().describe(),   # provider order and models (never keys)
+            "vision": [{"provider": p, "model": m} for p, _, _, m in vlm_providers()]},
     )
 
 

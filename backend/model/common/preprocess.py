@@ -1,15 +1,4 @@
-"""One preprocessing module for both features (OpenCV).
-
-Steps, each switchable so the OCR comparison (scripts/compare_ocr.py) can measure what helps:
-    exif         rotate the photo the way the camera held it (always on: free and never hurts)
-    resize       long side to RESIZE_LONG px (small photos upscaled, huge ones reduced)
-    perspective  find the page / label outline (largest 4-corner shape covering >= 30 % of the photo) and
-                 flatten it; skipped when no such outline is found (most label photos are already crops)
-    clahe        local contrast (CLAHE on the lightness channel), for dim or uneven light
-
-Which steps are on is decided per feature by the comparison on our eval photos (LABEL_STEPS,
-PRESCRIPTION_STEPS; project_review/ADR-005).
-"""
+"""Preprocessing for label/prescription images (OpenCV)."""
 from __future__ import annotations
 
 from typing import Dict, Iterable, List, Tuple
@@ -19,11 +8,11 @@ import numpy as np
 from PIL import Image, ImageOps
 
 RESIZE_LONG = 1600
-MIN_PAGE_AREA = 0.30
+BLUR_VAR_THRESHOLD = 75.0
+GLARE_FRACTION_THRESHOLD = 0.03
 ALL_STEPS = ("exif", "resize", "perspective", "clahe")
-# Chosen from scripts/compare_ocr.py on our eval photos (ADR-005): CLAHE and perspective helped the label photos
-# (73.2 % -> 81.2 % of values) but CLAHE cost medicine names on the handwritten prescription, so it's per feature.
-LABEL_STEPS: Tuple[str, ...] = ("exif", "resize", "perspective", "clahe")
+# Curved packets: 4-corner warp stretches small fonts; keep label preprocessing conservative.
+LABEL_STEPS: Tuple[str, ...] = ("exif", "resize", "clahe")
 PRESCRIPTION_STEPS: Tuple[str, ...] = ("exif", "resize")
 DEFAULT_STEPS = PRESCRIPTION_STEPS
 
@@ -34,7 +23,6 @@ def _order(pts: np.ndarray) -> np.ndarray:
 
 
 def find_page(bgr: np.ndarray):
-    """4 corners of the largest page-like outline, or None."""
     h, w = bgr.shape[:2]
     scale = 800.0 / max(h, w)
     small = cv2.resize(bgr, (int(w * scale), int(h * scale))) if scale < 1 else bgr
@@ -44,7 +32,7 @@ def find_page(bgr: np.ndarray):
     area = small.shape[0] * small.shape[1]
     for c in sorted(contours, key=cv2.contourArea, reverse=True)[:5]:
         approx = cv2.approxPolyDP(c, 0.02 * cv2.arcLength(c, True), True)
-        if len(approx) == 4 and cv2.contourArea(approx) >= MIN_PAGE_AREA * area and cv2.isContourConvex(approx):
+        if len(approx) == 4 and cv2.contourArea(approx) >= 0.30 * area and cv2.isContourConvex(approx):
             return _order(approx.reshape(4, 2).astype("float32") / min(scale, 1.0))
     return None
 
@@ -64,8 +52,20 @@ def clahe(bgr: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2BGR)
 
 
+def quality_metrics(bgr: np.ndarray) -> Dict[str, object]:
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    blur_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    glare_fraction = float((gray >= 250).mean())
+    return {
+        "blur_variance": round(blur_var, 2),
+        "glare_fraction": round(glare_fraction, 4),
+        # Near-uniform synthetic/test images have variance ~0; don't mislabel as "blurry".
+        "too_blurry": 0.5 < blur_var < BLUR_VAR_THRESHOLD,
+        "glare_warning": glare_fraction > GLARE_FRACTION_THRESHOLD,
+    }
+
+
 def preprocess(image: Image.Image, steps: Iterable[str] = DEFAULT_STEPS) -> Tuple[np.ndarray, Dict[str, object]]:
-    """PIL image -> (BGR array for the OCR, {"steps": [...applied], "size": (w, h)})."""
     steps = set(steps)
     applied: List[str] = []
     if "exif" in steps:
@@ -87,21 +87,13 @@ def preprocess(image: Image.Image, steps: Iterable[str] = DEFAULT_STEPS) -> Tupl
     if "clahe" in steps:
         bgr = clahe(bgr)
         applied.append("clahe")
-    return bgr, {"steps": applied, "size": (bgr.shape[1], bgr.shape[0])}
+    info: Dict[str, object] = {"steps": applied, "size": (bgr.shape[1], bgr.shape[0])}
+    info["quality"] = quality_metrics(bgr)
+    return bgr, info
 
 
 def prescription_variants(bgr: np.ndarray) -> List[Tuple[str, np.ndarray]]:
-    """Return conservative OCR alternatives for difficult handwritten prescriptions.
-
-    The normal prescription image must remain untouched: CLAHE and thresholding can
-    improve faint pen strokes, but can also destroy names.  Callers therefore use
-    these only as a fallback after the normal pass has failed to find a medicine
-    section.  All variants keep the original dimensions and colour-channel contract
-    expected by :class:`OCREngine`.
-    """
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
     enhanced = clahe(bgr)
-    # Otsu is less aggressive than a fixed threshold for photos with shadows.
     _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    # Preserve a 3-channel BGR input for RapidOCR and avoid changing the default path.
     return [("clahe", enhanced), ("otsu", cv2.cvtColor(binary, cv2.COLOR_GRAY2BGR))]

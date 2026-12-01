@@ -61,7 +61,7 @@ def providers_from_env(env: Optional[Dict[str, str]] = None) -> List[Provider]:
     model = env.get("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip()
     if key and model.endswith(":free"):        # free models only, never a paid one
         out.append(Provider("OpenRouter", model, _client(
-            OPENROUTER_BASE_URL, key, {"HTTP-Referer": env.get("OPENROUTER_REFERER", "http://localhost"), "X-Title": "Vision AI"}),
+            OPENROUTER_BASE_URL, key, {"HTTP-Referer": env.get("OPENROUTER_REFERER", "http://localhost"), "X-Title": "Pehchaan"}),
             {"reasoning": {"enabled": False}}))   # reasoning models otherwise answer with nothing
     elif key:
         log.warning("OPENROUTER_MODEL is not a ':free' model; OpenRouter is not used")

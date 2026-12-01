@@ -26,10 +26,10 @@ def port_free(host: str, port: int) -> bool:
 
 if __name__ == "__main__":
     if not port_free(HOST, PORT):
-        print(f"\n  Port {PORT} is already used by another program, so Vision AI can't start there.\n"
+        print(f"\n  Port {PORT} is already used by another program, so Pehchaan can't start there.\n"
               f"  Find it:   lsof -iTCP:{PORT} -sTCP:LISTEN\n"
-              f"  Stop it (kill <PID> or Ctrl+C in its terminal), or start Vision AI on another port:\n"
+              f"  Stop it (kill <PID> or Ctrl+C in its terminal), or start Pehchaan on another port:\n"
               f"             PORT=8010 venv/bin/python run.py\n", file=sys.stderr)
         sys.exit(1)
-    print(f"\n  Vision AI → open http://{HOST}:{PORT}   (API docs: http://{HOST}:{PORT}/docs)\n")
+    print(f"\n  Pehchaan → open http://{HOST}:{PORT}   (API docs: http://{HOST}:{PORT}/docs)\n")
     uvicorn.run("app.main:app", host=HOST, port=PORT, reload=True)

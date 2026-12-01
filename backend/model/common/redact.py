@@ -95,7 +95,7 @@ def _known_medicine_row(text: str) -> bool:
     # or surname can resemble a brand).  Require prescription context when this
     # helper is used as a section-boundary signal.
     value = text or ""
-    if re.search(r"\b(?:timings?|clinic|hospital|morning|evening|afternoon|age|years?|date|rest|facility|"
+    if re.search(r"\b(?:timings?|clinic|hospita|morning|evening|afternoon|age|years?|date|rest|facility|"
                  r"temp|temperature|fever|since|review|problem|pulse)\b|\b(?:am|pm)\b|\d\s*:\s*\d", value, re.I):
         return False
     # "C Neurokind plus": a capsule / tablet letter whose dot the OCR dropped, before a capitalised name
@@ -152,13 +152,18 @@ def lines_for_ai(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]
     medicine names (``Dolo 650`` rather than ``Tab Dolo 650``), use strength or
     schedule evidence to find the body. A row is never sent merely because it contains
     an arbitrary number, and the old no-signal behaviour remains private.
+
     """
     used = [r for r in rows if r.get("used", True) and str(r.get("text") or "").strip()]
+    if not used:
+        return [], 0
+
     marker_start = next((i for i, r in enumerate(used) if MEDICINE_START.search(r["text"])), None)
     personal_rows = [i for i, r in enumerate(used) if PERSONAL.search(r["text"])]
     # Medicines are written after the patient's details. A row above a name / age line that itself sits above
     # the first medicine marker is letterhead ("Veer Savarkar Marg, Mumbai - 400 016"), not the medicine section.
     above_patient = lambda i: marker_start is not None and any(i < p < marker_start for p in personal_rows)
+
     evidence = [i for i, r in enumerate(used)
                 if not PERSONAL.search(r["text"]) and not is_clinical(r["text"]) and not above_patient(i) and
                 (PRESCRIPTION_EVIDENCE.search(r["text"]) or _known_medicine_row(r["text"]))]
@@ -166,6 +171,7 @@ def lines_for_ai(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]
     start = min(starts) if starts else None
     if start is None:
         return [], len(used)
+
     kept: List[Dict[str, Any]] = []
     allergy_rows = 0                    # > 0 while inside an "allergic to: A, B, / C, D." list
     for r in used[start:]:
@@ -182,6 +188,7 @@ def lines_for_ai(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]
                 allergy_rows += 1
                 continue                # "Naproxen, Amikacin, / Levofloxacin, Cefixime ..." continuation lines
             allergy_rows = 0
+
         clean = _without_clinical(r)         # clinical notes first (they share words like "yrs", "c/o") ...
         if clean is not None and not PERSONAL.search(clean["text"]):   # ... then any personal detail: whole line
             kept.append(clean)
