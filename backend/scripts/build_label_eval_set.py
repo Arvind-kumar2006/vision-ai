@@ -206,7 +206,7 @@ def hf_get(url: str, params: Dict[str, Any]) -> Dict[str, Any]:
     q = urllib.parse.urlencode({"dataset": HF_DATASET, "config": "default", **params})
     for attempt in range(6):  # the datasets-server sometimes answers "index is loading" / auth hiccups
         try:
-            data = json.loads(http_get(f"{url}?{q}", ua="VisionAI-eval-builder/1.0"))
+            data = json.loads(http_get(f"{url}?{q}", ua="Pehchaan-eval-builder/1.0"))
         except RuntimeError as exc:
             data = {"error": str(exc)}
         if "error" not in data:
@@ -263,7 +263,7 @@ def build_ndl(eval_dir: Path, gt: Dict[str, Any], n: int) -> List[str]:
         if not sane["ok"]:
             notes.append("Sanity check failed: " + "; ".join(f["detail"] for f in sane["failures"])
                          + " — check against the photo.")
-        size = save_image(http_get(row["image"]["src"], ua="VisionAI-eval-builder/1.0"), eval_dir / key)
+        size = save_image(http_get(row["image"]["src"], ua="Pehchaan-eval-builder/1.0"), eval_dir / key)
         e = empty_entry(SRC_NDL, LIC_NDL, {"label": key}, verified=auto_ok)
         e.update(barcode=meta["barcode"], nutrients_per_100=values, notes=notes + [
             "Nutrition-table photo only: allergens are not annotated (not scored)."])

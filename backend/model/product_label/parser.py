@@ -44,8 +44,8 @@ NAMES: List[Tuple[str, List[str], str]] = [
     ("protein", [r"proteins?", r"protéines", r"proteines", r"protéïnes", r"eiwei(?:ss|ß)", r"eiwitten", r"proteínas", r"proteinas",
                   r"proteine", r"białko", r"bílkoviny", r"beljakovin\w*", r"bjelan[cč]evin\w*", r"bjelan\w*"], "g"),
     ("cholesterol", [r"cholesterol", r"cholestérol"], "mg"),
-    ("sodium", [r"sodium", r"natrium", r"sodio", r"sód"], "mg"),
-    ("salt", [r"salt", r"sel", r"salz", r"sal", r"sale", r"zout", r"sól", r"sůl", r"sol", r"so[lľ]"], "g"),
+    ("sodium", [r"sodium(?!\s*chloride)", r"natrium", r"sodio", r"sód"], "mg"),
+    ("salt", [r"sodium\s*chloride", r"salt", r"sel", r"salz", r"sal", r"sale", r"zout", r"sól", r"sůl", r"sol", r"so[lľ]"], "g"),
     ("energy", [r"energy", r"énergie", r"energie", r"energía", r"energia", r"valeur\s*énergétique", r"valeur\s*energetique",
                 r"valor\s*energético", r"valor\s*energetico", r"valore\s*energetico", r"brennwert", r"energetická\s*hodnota",
                 r"wartość\s*energetyczna", r"calories", r"calorific\s*value", r"kcal"], "kcal"),
@@ -324,7 +324,7 @@ def to_per100(parsed: Dict[str, Any], source: str = "label_regex") -> Dict[str, 
                     kv = _to_key_and_value(r["nutrient"], r["value"], r["unit"])
                     if kv and kv[0] not in per100:
                         per100[kv[0]] = round(kv[1] * factor, 3)
-                        sources[kv[0]] = source
+                        sources[kv[0]] = f"{source}_scaled_from_serving" if source else "scaled_from_serving"
                         flags.setdefault(kv[0], []).append(
                             f"converted from per serving ({r['value']} {r['unit']} per {serving['value']:g} {serving['unit']})")
                         used_serving = True
@@ -369,3 +369,12 @@ def serving_text(transcript: str) -> Optional[str]:
     while len(words) > 2 and words[-1][:1].isupper():   # a capitalised word after "1 piece" is the next column
         words.pop()
     return " ".join(words).strip(" :,.") or None
+
+
+def split_ingredients(text: Optional[str]) -> List[str]:
+    """Split an ingredients statement into ordered items."""
+    if not text:
+        return []
+    text = re.sub(r"\([^)]*\)", lambda m: m.group(0).replace(",", "\x00"), str(text))
+    parts = [re.sub(r"\s+", " ", p).strip(" -;.") for p in re.split(r"[,;•·]+|\s+-\s+", text)]
+    return [p.replace("\x00", ",") for p in parts if p]

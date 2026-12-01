@@ -38,7 +38,8 @@ class ProductLabelService:
 
     @property
     def ready(self) -> bool:
-        return self.pipeline.ocr.available
+        from model.product_label.vlm_extractor import status as vlm_status
+        return vlm_status()["configured"] or self.pipeline.ocr.available
 
     @property
     def status(self) -> str:

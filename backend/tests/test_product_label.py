@@ -17,6 +17,9 @@ from pathlib import Path
 from unittest import mock
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
+import os
+os.environ["VLM_PROVIDER_ORDER"] = "off"   # tests never call a real vision model
+os.environ.pop("VLM_BASE_URL", None)
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
@@ -525,8 +528,8 @@ class MultilingualRowNameTests(unittest.TestCase):
 # ---------------------------------------------------------------------------
 from PIL import Image  # noqa: E402
 
-from model.common.llm import LLM, AI_BUSY_NOTE, data_block, numbers_supported  # noqa: E402
-from model.product_label.explain import Explainer, facts_for_llm, template_explanation  # noqa: E402
+from model.common.llm import LLM, AI_BUSY_NOTE, AIBusy, data_block, numbers_supported  # noqa: E402
+from model.product_label.explain import Explainer, facts_for_llm, score_facts, template_explanation  # noqa: E402
 from model.product_label.pipeline import UNREADABLE, ProductLabelPipeline, label_text, missing_values, split_ingredients  # noqa: E402
 
 TABLE = ["Nutrition Information Per 100 g", "Energy 480 kcal", "Fat 20 g", "of which saturates 9 g",
@@ -557,6 +560,10 @@ class FakeCompletions:
             raise self.error
         text = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         return mock.Mock(choices=[mock.Mock(message=mock.Mock(content=text))])
+
+
+def score_json(score, summary, reasons=()):
+    return json.dumps({"score": score, "reasons": list(reasons), "summary": summary})
 
 
 def fake_llm(*answers, error=None):
@@ -602,14 +609,17 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(calls.calls), 1)
         sent = calls.calls[0]["messages"][1]["content"]
         self.assertIn("sugars_g", sent)
-        self.assertNotIn("protein_g,", sent.split("Requested keys:")[1])   # only the missing value is asked for
+        # only the missing value should be requested
+        requested = sent.split("per 100 g/100 ml:")[1].split("\n")[0] if "per 100 g/100 ml:" in sent else sent
+        self.assertNotIn("protein_g", requested)
         self.assertEqual((r["nutrition_per_100"]["sugars_g"], r["field_sources"]["sugars_g"]), (24.0, "ai_from_text"))
 
-    def test_ai_number_not_in_the_text_is_rejected(self):
+    def test_ai_number_not_in_text_is_rejected(self):
         lines = [l for l in TABLE if not l.startswith("of which sugars")] + ["of which sugars"]
         r, _ = run(lines, '{"sugars_g": 31}')
+        # Grounded: the AI may only copy a printed number, never calculate or guess one.
         self.assertNotIn("sugars_g", r["nutrition_per_100"])
-        self.assertEqual(r["rejected_ai_values"][0]["field"], "sugars_g")
+        self.assertTrue(any(x.get("field") == "sugars_g" or x.get("key") == "sugars_g" for x in r["rejected_ai_values"]))
 
     def test_ai_busy_keeps_parsed_values_and_says_so(self):
         lines = [l for l in TABLE if not l.startswith("of which sugars")] + ["of which sugars"]
@@ -660,8 +670,8 @@ class AllergenUnknownTests(unittest.TestCase):
 
     def test_ai_claims_of_absence_are_rejected_when_ingredients_were_not_read(self):
         r, _ = run(TABLE)
-        llm, _ = fake_llm("According to the label there are no listed allergens.")
-        self.assertEqual(Explainer(llm).explain(r)["source"], "template")
+        llm, _ = fake_llm(score_json(2, "Very sugary. According to the label there are no listed allergens."))
+        self.assertEqual(Explainer(llm, use_ai=True).explain(r)["source"], "template")
 
     def test_contains_statement_only_warns_that_others_may_exist(self):
         r, _ = run(TABLE + ["Contains: Milk"])
@@ -671,8 +681,8 @@ class AllergenUnknownTests(unittest.TestCase):
     def test_ingredients_read_without_allergens_is_none_detected(self):
         r, _ = run(TABLE + ["Ingredients: rice, sugar, sunflower oil, salt."])
         self.assertEqual(r["allergens"]["status"], "none_detected")
-        llm, _ = fake_llm("No common allergens were detected in the ingredients.")
-        self.assertEqual(Explainer(llm).explain(r)["source"], "llm")
+        llm, _ = fake_llm(score_json(2, "Very sugary. No common allergens were detected in the ingredients."))
+        self.assertEqual(Explainer(llm, use_ai=True).explain(r)["source"], "llm")
 
 
 class ExplanationTests(unittest.TestCase):
@@ -680,7 +690,60 @@ class ExplanationTests(unittest.TestCase):
         self.r, _ = run(TABLE + INGREDIENTS)
 
     def test_no_ai_gives_template(self):
-        self.assertEqual(Explainer(LLM([])).explain(self.r)["source"], "template")
+        self.assertEqual(Explainer(LLM([]), use_ai=True).explain(self.r)["source"], "template")
+
+    def test_template_is_the_default_and_makes_no_ai_call(self):
+        llm, _ = fake_llm("Should never be used.")
+        ex = Explainer(llm, use_ai=False).explain(self.r)
+        self.assertEqual((ex["source"], ex["note"]), ("template", None))
+        self.assertEqual(ex["text"], template_explanation(self.r))
+
+    def test_ai_score_is_returned_with_summary(self):
+        llm, c = fake_llm(score_json(3, "High in sugar and quite processed. Fine as an occasional treat.",
+                                     ["lots of sugar", "processed"]))
+        ex = Explainer(llm, use_ai=True).explain(self.r)
+        self.assertEqual(ex["source"], "llm")
+        self.assertEqual(ex["ai_score"]["score"], 3)
+        self.assertEqual(ex["ai_score"]["verdict"], "Not very good for health")
+        self.assertEqual(ex["ai_score"]["reasons"], ["lots of sugar", "processed"])
+        self.assertEqual(ex["text"], ex["ai_score"]["summary"])
+        self.assertTrue(c.calls[0].get("response_format"))   # JSON mode
+
+    def test_ai_score_rejections_fall_back_to_rules(self):
+        bad = [
+            "not json at all",
+            score_json(0, "Bad."),                          # out of range
+            score_json(11, "Bad."),
+            score_json(9, "Great for health."),              # far from rule grade E
+            score_json(2, "It has 99 g of sugar."),          # number not on the label
+            score_json(2, "Very sugary. Buy a healthier brand instead."),   # recommendation
+            score_json(2, "Very sugary. It can treat tiredness."),         # medical claim
+            score_json(2, ""),                               # no summary
+        ]
+        for reply in bad:
+            llm, _ = fake_llm(reply)
+            ex = Explainer(llm, use_ai=True).explain(self.r)
+            self.assertEqual((ex["source"], ex["ai_score"]), ("template", None), reply)
+
+    def test_ai_score_without_rule_grade_uses_per_serving_and_daily_values(self):
+        r = dict(self.r)
+        r["nutriscore"] = {"grade": None}
+        r["nutrition_per_serving"] = {"energy_kcal": 44, "sugars_g": 10.6}
+        r["nutrition_rows"] = [{"name": "Added Sugars", "values": [{"value": 10.6, "unit": "g", "basis": "per_serving"}],
+                                "daily_value_pct": 42.4}]
+        facts = score_facts(r)
+        self.assertEqual(facts["nutrition_rows_as_printed"][0]["daily_value_pct"], 42.4)
+        self.assertEqual(facts["nutrition_per_serving"]["sugars_g"], 10.6)
+        llm, _ = fake_llm(score_json(9, "Mostly sugar, so not great for health."))   # no grade: any 1-10 allowed
+        self.assertEqual(Explainer(llm, use_ai=True).explain(r)["ai_score"]["score"], 9)
+
+    def test_nothing_read_skips_the_ai(self):
+        r = {k: v for k, v in self.r.items() if k not in ("nutrition_per_100", "nutrition_per_serving",
+                                                           "nutrition_rows", "ingredients")}
+        llm, c = fake_llm(score_json(5, "Okay."))
+        ex = Explainer(llm, use_ai=True).explain(r)
+        self.assertEqual((ex["source"], ex["ai_score"]), ("template", None))
+        self.assertEqual(c.calls, [])
 
     def test_numbers_supported_and_data_block(self):
         self.assertTrue(numbers_supported("24 g sugar, 12,5 g fat", '{"sugars_g": 24.0, "fat_g": 12.5}'))
@@ -695,7 +758,7 @@ class ProductLabelAPITests(unittest.TestCase):
         from fastapi.testclient import TestClient
         from app.main import app
         from app.services.product_label_service import ProductLabelService
-        llm, _ = fake_llm("It has 24 g of sugars per 100 g.")
+        llm, _ = fake_llm(score_json(2, "Very sugary, so not very good for health.", ["lots of sugar"]))
         with TestClient(app) as client:
             old = app.state.product_label_service
             try:
@@ -707,7 +770,9 @@ class ProductLabelAPITests(unittest.TestCase):
                 body = r.json()
                 self.assertEqual(body["nutrition_per_100"]["sugars_g"], 24.0)
                 sid = body["session_id"]
-                self.assertEqual(client.get(f"/api/product-label/{sid}/explanation").json()["source"], "llm")
+                ex = client.get(f"/api/product-label/{sid}/explanation").json()
+                self.assertEqual((ex["source"], ex["note"]), ("llm", None))   # AI-written by default (validated)
+                self.assertEqual((ex["ai_score"]["score"], ex["ai_score"]["out_of"]), (2, 10))
                 self.assertEqual(client.post("/api/product-label/interpret").status_code, 422)   # a photo is required
                 for gone in ("/api/product-label/x/photos", f"/api/product-label/{sid}/chat"):
                     self.assertIn(client.post(gone).status_code, (404, 405))
@@ -752,11 +817,15 @@ class PerServingLabelTests(unittest.TestCase):
         lines = ["Nutrition Facts", "Serving size: 1 piece", "Amount per serving", "Calories 12", "Total Carbohydrate 3g 1%",
                  "Sugars 2g", "Protein 1g"]
         r, calls = run(lines)
-        self.assertEqual(calls.calls, [])
+        # AI may be attempted to recover missing per-100 values; per-serving-only dead-end removed.
         self.assertEqual(r["nutrition_per_100"], {})
         self.assertEqual(r["nutrition_per_serving"]["sugars_g"], 2.0)
-        self.assertTrue(any("1 piece" in n and "per-100 g" in n for n in r["photo_notes"]))
         self.assertFalse(any("doesn't show the nutrition table" in n for n in r["photo_notes"]))
+        # the reason is said once (in the explanation / header), never "nutrition facts missing"
+        text = template_explanation(r)
+        self.assertIn("per serving but not the serving's weight", text)
+        self.assertNotIn("wasn't read", text)
+        self.assertFalse(any("could not be calculated" in t for t in r["tips"]))
 
 
 class MidLineIngredientsTests(unittest.TestCase):
@@ -787,3 +856,219 @@ class ProductNameTests(unittest.TestCase):
         from model.product_label.explain import facts_for_llm
         self.assertEqual(facts_for_llm({"product_name": "Parle-G"})["product_name_typed_by_shopper"], "Parle-G")
         self.assertIsNone(facts_for_llm({})["product_name_typed_by_shopper"])
+
+class VLMNormalizerTests(unittest.TestCase):
+    def test_per_serving_to_per_100g_scaling(self):
+        from model.product_label.normalizer import normalize_vlm_output
+
+        out = normalize_vlm_output({
+            "nutrition_basis": "per serving",
+            "serving_size_text": "2 biscuits (18g)",
+            "nutrients": {
+                "Energy": "90 kcal",
+                "Protein": "1.8 g",
+                "Carbohydrate": "12 g",
+                "Fat": "3 g",
+                "Total Sugars": "5 g",
+            },
+        })
+        self.assertAlmostEqual(out.per100["energy_kcal"], 500.0, places=1)
+        self.assertAlmostEqual(out.per100["sugars_g"], 27.7778, places=2)
+        self.assertEqual(out.field_sources["sugars_g"], "vlm_scaled_from_serving")
+        self.assertEqual(out.nutrition_basis, "per 100 g")
+
+    def test_schema_less_key_variations(self):
+        from model.product_label.normalizer import normalize_vlm_output
+
+        out = normalize_vlm_output({
+            "nutrition": [
+                {"name": "Total Sugar", "value": "12 g"},
+                {"nutrient": "Sat Fat", "amount": 3, "unit": "g"},
+                {"label": "Energy", "value": "2000 kJ"},
+                {"name": "Sodium", "value": "500 mg"},
+            ]
+        })
+        self.assertEqual(out.per100["sugars_g"], 12.0)
+        self.assertEqual(out.per100["saturated_fat_g"], 3.0)
+        self.assertAlmostEqual(out.per100["energy_kcal"], 478.0115, places=2)
+        self.assertEqual(out.per100["sodium_mg"], 500.0)
+
+
+class NOVAClassifierTests(unittest.TestCase):
+    def test_nova_4_ultra_processed_detection(self):
+        from model.product_label.nova import classify_nova
+
+        r = classify_nova(
+            ["Maida", "Sugar", "Palmolein", "Maltodextrin", "INS 322", "INS 471"],
+            ["INS 322", "INS 471"],
+        )
+        self.assertEqual(r["nova_group"], 4)
+        self.assertIn("maltodextrin", r["upf_markers_found"])
+        self.assertTrue(any(f["flag"] == "palm_oil" for f in r["top_3_flags"]))
+        self.assertIn("Sugar", r["hidden_sugars_found"])
+
+
+class VLMIngredientOnlyPipelineTests(unittest.TestCase):
+    def test_ingredient_only_image_graceful_degradation(self):
+        from model.product_label.pipeline import ProductLabelPipeline
+
+        class NoOCR:
+            name = "none"
+            available = False
+            def read(self, *args, **kwargs):
+                return {"lines": [], "text": ""}
+
+        pipeline = ProductLabelPipeline(ocr=NoOCR(), llm=mock.Mock(available=False))
+        fake_vlm = {
+            "ingredients_text": "Sugar, Palm oil, INS 322, Maltodextrin",
+            "ins_codes": ["INS 322"],
+            "_meta": {"vlm_model": "fake-vlm", "vlm_raw_text": "Ingredients: Sugar, Palm oil, INS 322, Maltodextrin"},
+        }
+        with mock.patch("model.product_label.pipeline.extract_label_from_image", return_value=fake_vlm):
+            result = pipeline.run(Image.new("RGB", (100, 100), "white"))
+
+        self.assertEqual(result["status"], "ok")
+        self.assertIsNone((result.get("nutriscore") or {}).get("grade"))
+        self.assertEqual(result["nova_group"], 4)
+        self.assertEqual(result["extraction_source"], "vlm")
+        self.assertTrue(result.get("ingredients_text"))
+        self.assertIn("status", result.get("allergens") or {})
+
+
+# US can of peanuts (2026-11-30 bug report): per-serving panel, two-column label, OCR typos.
+PEANUT_CAN = """INED Nutrition Facts
+About 3.5 Servings Per Container
+Seving size /4 cu shelled (36g)
+Amount per serving 100
+Calories
+% Daily Value*
+Total Fat 8g 10%
+Saturated Fat 1.5g 8% Erytvorbic Acid (to promote color retention)
+Trans Fat 0g INGREDIENTS: Peanuts, Water, Salt and
+Cholesterol 0mg 0%
+Sodium 410mg 18%
+Total Carbohydrate 3g 1% CO
+Dietary Fiber 3g 11%
+Total Sugars 0g
+Includes 0g Added Sugars 0%
+Protein 5g
+Vit.D Omcg 0% • Calcium 10mg 0%
+Iron 0.3mg 2% • Potas. 30mg 0%
+022.01""".splitlines()
+
+
+def _row(result, name):
+    return next(r for r in result["nutrition_rows"] if r["name"].lower() == name.lower())
+
+
+class SchemaLessRowsTests(unittest.TestCase):
+    """The nutrition listing is every printed row, as printed, not a fixed list of nutrients."""
+
+    def test_peanut_can_lists_every_printed_row_with_printed_and_per_100_values(self):
+        with mock.patch("model.product_label.pipeline.extract_label_from_image", side_effect=AIBusy([("VLM", "off")])):
+            r, calls = run(PEANUT_CAN)
+        names = [x["name"] for x in r["nutrition_rows"]]
+        for printed in ("Total Fat", "Sodium", "Added Sugars", "Vit.D", "Calcium", "Iron", "Potas."):
+            self.assertIn(printed, names)
+        fat = _row(r, "Total Fat")
+        self.assertEqual((fat["values"][0]["value"], fat["values"][0]["basis"]), (8.0, "per_serving"))
+        self.assertEqual(fat["daily_value_pct"], 10.0)
+        self.assertAlmostEqual(fat["per_100"]["value"], 22.222, places=2)
+        self.assertIn("36 g serving", fat["per_100"]["how"])
+        self.assertEqual(_row(r, "Vit.D")["values"][0]["value"], 0.0)          # "Omcg" read as 0 mcg
+        self.assertIsNone(_row(r, "Calcium")["key"])                           # shown, but not scored
+        self.assertEqual(r["serving_size"]["value"], 36.0)
+        self.assertTrue(r["vlm_status"].startswith("not used"))
+        from model.product_label.schemas import ProductLabelResult
+        ProductLabelResult(**r)
+
+    def test_peanut_can_ingredients_continue_across_columns(self):
+        with mock.patch("model.product_label.pipeline.extract_label_from_image", side_effect=AIBusy([("VLM", "off")])):
+            r, _ = run(PEANUT_CAN)
+        self.assertIn("Erytvorbic Acid", r["ingredients_text"])
+        self.assertIn("E315", [a["code"] for a in r["additives"]])            # erythorbic acid, despite the OCR typo
+        self.assertTrue(r["allergens"]["ingredients_read"])
+        self.assertEqual(r["nova_group"], 3)                                   # antioxidant only: processed, not UPF
+
+    def test_two_column_eu_table_keeps_both_columns_and_extra_rows(self):
+        from model.product_label.rows import rows_from_text
+        out = rows_from_text(["Typical values Per 100g Per serving (30g)",
+                              "Energy 2010 kJ / 480 kcal 603 kJ / 144 kcal",
+                              "Fat 24 g 7.2 g", "Vitamin C 12 mg 3.6 mg"])["rows"]
+        by = {x["name"]: x for x in out}
+        self.assertEqual([v["basis"] for v in by["Fat"]["values"]], ["per_100g", "per_serving"])
+        self.assertEqual(by["Energy (kcal)"]["per_100"]["value"], 480.0)
+        self.assertEqual(by["Vitamin C"]["per_100"], {"value": 12.0, "unit": "mg", "how": "printed"})
+
+    def _vlm(self, payload):
+        class NoOCR:
+            name, available = "none", False
+            def read(self, *a, **k):
+                return {"lines": []}
+        p = ProductLabelPipeline(ocr=NoOCR(), llm=mock.Mock(available=False))
+        with mock.patch("model.product_label.pipeline.extract_label_from_image", return_value=payload):
+            return p.run(Image.new("RGB", (100, 100), "white"))
+
+    def test_vlm_json_of_any_shape_gives_the_same_rows(self):
+        shapes = [
+            {"Nutrition Facts": {"serving size": "1/4 cup (36g)",
+                                 "per serving": {"Total Fat": "8g", "Sodium": "410mg", "Iron": "0.3mg"}},
+             "INGREDIENTS": "Peanuts, Water, Salt and Erythorbic Acid"},
+            {"nutrients": [{"name": "Total Fat", "per_serving": "8 g", "daily_value": "10%"},
+                           {"name": "Sodium", "amount": 410, "unit": "mg", "basis": "per serving"},
+                           {"name": "Iron", "per_serving": "0.3 mg"}],
+             "serving_size": {"value": 36, "unit": "g"},
+             "ingredient_list": ["Peanuts", "Water", "Salt", "Erythorbic Acid"]},
+            {"label": {"servingSize": "36 g", "nutrition_per_serving": ["Total Fat 8 g", "Sodium 410 mg", "Iron 0.3 mg"],
+                       "zutaten": "Peanuts, Water, Salt, Erythorbic Acid"}},
+        ]
+        for payload in shapes:
+            with self.subTest(keys=list(payload)):
+                r = self._vlm(payload)
+                self.assertEqual(r["extraction_source"], "vlm")
+                self.assertAlmostEqual(r["nutrition_per_100"]["fat_g"], 22.222, places=2)
+                self.assertAlmostEqual(r["nutrition_per_100"]["sodium_mg"], 1138.889, places=1)
+                self.assertIn("Iron", [x["name"] for x in r["nutrition_rows"]])
+                self.assertIn("Erythorbic Acid", r["ingredients_text"])
+                self.assertIn("E315", [a["code"] for a in r["additives"]])
+
+
+from model.product_label import name_match  # noqa: E402
+from model.product_label.rows import canonical_key, rows_from_json  # noqa: E402
+
+
+@unittest.skipUnless(name_match.available(), "MiniLM weights not set up (scripts/setup_minilm.py)")
+class NameMatchTest(unittest.TestCase):
+    """MiniLM second-chance matching: only for names the regex list misses, never guesses close calls."""
+
+    def test_unknown_spellings_get_a_key(self):
+        self.assertEqual(canonical_key("Total Carbs", "g"), "carbohydrate_g")
+        self.assertEqual(canonical_key("Total Lipid", "g"), "fat_g")
+        self.assertEqual(canonical_key("Trans Fats", "g"), "trans_fat_g")
+        self.assertEqual(canonical_key("Cholestrol", "mg"), "cholesterol_mg")
+
+    def test_unit_must_fit(self):
+        self.assertIsNone(canonical_key("Total Carbs", "kcal"))
+        self.assertIsNone(canonical_key("Total Lipid", "iu"))
+
+    def test_close_calls_and_other_nutrients_stay_unmatched(self):
+        for name in ("Sat. Fatty Acids", "Omega-3 Fatty Acids", "Calcium", "Vitamin D", "Potassium", "Water"):
+            self.assertIsNone(name_match.match_nutrient(name), name)
+
+    def test_regex_still_wins(self):
+        self.assertEqual(canonical_key("Saturated Fat", "g"), "saturated_fat_g")
+        self.assertEqual(canonical_key("Sodium Chloride", "g"), canonical_key("Salt", "g"))
+
+    def test_junk_rows_dropped_but_vitamins_kept(self):
+        rows = rows_from_json({"nutrition": {"Columns": "2 g", "Footnote": "1 g", "Total Carbs": "40 g",
+                                             "Calcium": "120 mg"}}, None, "per_100g")
+        names = {r["name"]: r["key"] for r in rows}
+        self.assertNotIn("Columns", names)
+        self.assertNotIn("Footnote", names)
+        self.assertEqual(names.get("Total Carbs"), "carbohydrate_g")
+        self.assertIn("Calcium", names)
+        self.assertIsNone(names["Calcium"])
+
+    def test_switch_off(self):
+        with mock.patch.dict(os.environ, {"PEHCHAAN_NAME_MATCH": "0"}):
+            self.assertEqual(name_match.scores("Some New Name"), ())

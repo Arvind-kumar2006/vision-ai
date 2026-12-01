@@ -35,8 +35,8 @@ class NutriScoreOut(BaseModel):
 
 
 class ProductLabelResult(BaseModel):
-    """Output of image -> preprocessing -> RapidOCR -> parser (AI only for missing values) -> allergens +
-    Nutri-Score (ADR-005)."""
+    """Output of label extraction: VLM-primary (schema-less) with OCR fallback, then
+    deterministic Nutri-Score/NOVA/allergen/additive analysis."""
 
     session_id: str
     status: str                      # ok | unreadable (no text found)
@@ -48,16 +48,31 @@ class ProductLabelResult(BaseModel):
     nutrition_basis: Optional[str] = None
     nutrition_per_serving: Dict[str, float] = Field(default_factory=dict)   # shown when per 100 g isn't possible
     nutrition_flags: Dict[str, List[str]] = Field(default_factory=dict)
-    field_sources: Dict[str, str] = Field(default_factory=dict)   # read_on_device | ai_from_text
+    # Schema-less: every nutrition row printed on the label, as printed, with per-100 when it can be worked out.
+    # [{name, key|None, values:[{value, unit, basis, less_than}], daily_value_pct, per_100:{value, unit, how}, source}]
+    nutrition_rows: List[Dict[str, Any]] = Field(default_factory=list)
+    serving_size: Optional[Dict[str, Any]] = None
+    vlm_status: Optional[str] = None             # "used" | "not used: <reason>"
+    field_sources: Dict[str, str] = Field(default_factory=dict)   # read_on_device | vlm | vlm_scaled_from_serving | ai_from_text
     rejected_ai_values: List[Dict[str, Any]] = Field(default_factory=list)
     allergens: Allergens = Field(default_factory=Allergens)
     additives: List[Dict[str, Any]] = Field(default_factory=list)
     nutriscore: NutriScoreOut = Field(default_factory=NutriScoreOut)
+    # Optional NOVA / UPF fields (backward-compatible)
+    nova_group: Optional[int] = None
+    nova: Dict[str, Any] = Field(default_factory=dict)
+    upf_markers: List[str] = Field(default_factory=list)
+    top_3_ingredients: List[str] = Field(default_factory=list)
+    top_3_flags: List[Dict[str, Any]] = Field(default_factory=list)
+    hidden_sugars: List[str] = Field(default_factory=list)
+    extraction_source: Optional[str] = None  # vlm | ocr_fallback
+    quality: Dict[str, Any] = Field(default_factory=dict)
+    confidence_warnings: List[str] = Field(default_factory=list)
     sanity: Optional[Dict[str, Any]] = None
     sanity_notes: List[str] = Field(default_factory=list)
     photo_notes: List[str] = Field(default_factory=list)
-    ai: Optional[Dict[str, Any]] = None        # {"provider", "model", "ms"} when the AI filled values
-    ai_note: Optional[str] = None              # "AI busy: details not extracted. Try again in a few minutes."
+    ai: Optional[Dict[str, Any]] = None        # {"provider", "model", "ms"} when AI was used
+    ai_note: Optional[str] = None              # user-facing AI fallback/busy note
     transcript: List[str] = Field(default_factory=list)
     # Open-ended facts preserve useful printed label content outside the normalized
     # nutrition fields used by Nutri-Score (for example strength, expiry, batch,
@@ -69,6 +84,8 @@ class ProductLabelResult(BaseModel):
     explanation_source: Optional[str] = None   # llm | template
     explanation_status: str = "pending"        # pending (GET .../explanation) | ready | not_applicable
     explanation_note: Optional[str] = None
+    # AI health score from everything read on the label: {score 1-10, out_of, verdict, reasons, summary, source, model}
+    ai_score: Optional[Dict[str, Any]] = None
     tips: List[str] = Field(default_factory=list)
     disclaimer: str = ""
     preprocessing: List[str] = Field(default_factory=list)
@@ -82,4 +99,4 @@ class ExplanationResponse(BaseModel):
     explanation: str
     source: str                  # llm | template
     note: Optional[str] = None   # e.g. "detailed explanation unavailable right now" when the AI is busy
-
+    ai_score: Optional[Dict[str, Any]] = None   # {score 1-10, out_of, verdict, reasons, ...}; None = use the rule score

@@ -10,6 +10,7 @@ are also found, because the Nutri-Score drink rule needs them.
 """
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from functools import lru_cache
@@ -39,6 +40,50 @@ NNS_NAME_STEMS = {
     "glycyrrhizin": "E958", "neohesperidine": "E959", "steviol": "E960", "stevia": "E960",
     "neotame": "E961", "advantame": "E969",
 }
+
+
+@lru_cache(maxsize=4)
+def _name_index(path_key: int) -> List[tuple]:
+    """[(lower name, code)] for additives with a real, distinctive name (>= 8 letters)."""
+    table = load_additives()["additives"]
+    out = []
+    for code, e in table.items():
+        name = (e.get("name") or "").strip().lower()
+        if not name or re.fullmatch(r"e\d+.*", name) or len(re.sub(r"[^a-z]", "", name)) < 8:
+            continue
+        if "(" in code:  # sub-items share the parent's name
+            continue
+        out.append((name, code))
+    return out
+
+
+def _by_name(text: str, table: Dict[str, Any]) -> List[tuple]:
+    if not text:
+        return []
+    index = _name_index(len(table)) if table is load_additives()["additives"] else [
+        ((e.get("name") or "").lower(), c) for c, e in table.items()
+        if e.get("name") and len(re.sub(r"[^a-z]", "", e["name"].lower())) >= 8 and "(" not in c]
+    hits = []
+    low = text.lower()
+    for name, code in index:
+        m = re.search(r"(?<![a-z])" + re.escape(name) + r"(?![a-z])", low)
+        if m:
+            hits.append((code, text[m.start():m.end()]))
+    if hits:
+        found = {c for c, _ in hits}
+    else:
+        found = set()
+    names = [n for n, _ in index]
+    by_name = dict(index)
+    for seg in re.split(r"[,;()\[\]:]|\band\b|\bor\b", low):
+        seg = re.sub(r"\s+", " ", seg).strip(" .-*")
+        if len(re.sub(r"[^a-z]", "", seg)) < 8:
+            continue
+        close = difflib.get_close_matches(seg, names, n=1, cutoff=0.88)
+        if close and by_name[close[0]] not in found:
+            found.add(by_name[close[0]])
+            hits.append((by_name[close[0]], seg))
+    return hits
 
 
 @lru_cache(maxsize=2)
@@ -93,6 +138,10 @@ def find_additives(ingredients_text: Optional[str], data: Optional[Dict[str, Any
         if code in table and re.search(r"(?<![a-z])" + stem + r"[a-z]*", text, re.I):
             m = re.search(r"(?<![a-z])" + stem + r"[a-z]*(?:\s+(?:potassium|k|sodium|calcium))?", text, re.I)
             add(code, m.group(0))
+
+    # additives written by name ("Erythorbic acid", "Soy lecithin"), tolerant of small OCR errors
+    for code, matched in _by_name(text, table):
+        add(code, matched)
 
     items = sorted(found.values(), key=lambda x: x["code"])
     nns = [i["code"] for i in items if i.get("non_nutritive_sweetener")]

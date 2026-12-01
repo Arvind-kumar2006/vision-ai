@@ -61,7 +61,8 @@ def normalise_inputs(n: Dict[str, Optional[float]]) -> Dict[str, Any]:
         conversions.append(f"energy {out['energy_kcal']} kcal x 4.184 = {out['energy_kj']} kJ")
     if out.get("salt_g") is None and out.get("sodium_mg") is not None:
         out["salt_g"] = round(out["sodium_mg"] / 1000 * SODIUM_TO_SALT, 3)
-        conversions.append(f"salt = sodium {out['sodium_mg']} mg x 2.5 = {out['salt_g']} g")
+        conversions.append(f"salt = sodium {out['sodium_mg']:g} mg x 2.5 = {round(out['salt_g'], 2):g} g "
+                           "(the label prints sodium; Nutri-Score counts salt)")
     out["_conversions"] = conversions
     return out
 

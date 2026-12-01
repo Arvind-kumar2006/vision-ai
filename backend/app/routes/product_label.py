@@ -41,5 +41,6 @@ def explanation(session_id: str, request: Request) -> ExplanationResponse:
         log.exception("Product label explanation failed")
         raise HTTPException(status_code=500, detail="Explanation failed.")
     return ExplanationResponse(session_id=session_id, status=r["explanation_status"], explanation=r["explanation"],
-                               source=r["explanation_source"], note=r.get("explanation_note"))
+                               source=r["explanation_source"], note=r.get("explanation_note"),
+                               ai_score=r.get("ai_score"))
 
