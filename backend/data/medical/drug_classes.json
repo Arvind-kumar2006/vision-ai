@@ -1,0 +1,25 @@
+{
+  "_about": "Allergy cross-checking: drug classes, their member ingredients (lower-case, INN and Indian spellings) and the words people write for the class. cross_reactive: a smaller, possible risk to mention, not a direct conflict.",
+  "classes": {
+    "penicillin": {"label": "penicillins", "aliases": ["penicillin", "penicillins", "pcn", "amoxicillin", "amoxycillin"],
+      "members": ["penicillin", "amoxicillin", "amoxycillin", "ampicillin", "cloxacillin", "dicloxacillin", "flucloxacillin", "piperacillin", "benzathine penicillin", "phenoxymethylpenicillin"],
+      "cross_reactive": ["cephalosporin"]},
+    "cephalosporin": {"label": "cephalosporins", "aliases": ["cephalosporin", "cephalosporins"],
+      "members": ["cefixime", "cefuroxime", "cefpodoxime", "ceftriaxone", "cefadroxil", "cephalexin", "cefalexin", "cefdinir", "cefotaxime", "ceftazidime", "cefoperazone", "cefepime", "cefprozil"],
+      "cross_reactive": ["penicillin"]},
+    "sulfonamide": {"label": "sulfa drugs (sulfonamide antibiotics)", "aliases": ["sulfa", "sulpha", "sulfonamide", "sulphonamide", "sulfonamides", "sulpha drugs", "sulfa drugs"],
+      "members": ["sulfamethoxazole", "sulphamethoxazole", "sulfadiazine", "silver sulfadiazine", "sulfasalazine", "sulphasalazine"]},
+    "nsaid": {"label": "NSAID painkillers", "aliases": ["nsaid", "nsaids", "aspirin", "painkillers"],
+      "members": ["ibuprofen", "diclofenac", "aceclofenac", "naproxen", "mefenamic acid", "ketorolac", "etoricoxib", "piroxicam", "indomethacin", "nimesulide", "aspirin", "celecoxib", "ketoprofen", "flurbiprofen"]},
+    "fluoroquinolone": {"label": "fluoroquinolones", "aliases": ["quinolone", "quinolones", "fluoroquinolone", "fluoroquinolones"],
+      "members": ["ciprofloxacin", "levofloxacin", "ofloxacin", "moxifloxacin", "norfloxacin", "prulifloxacin"]},
+    "macrolide": {"label": "macrolides", "aliases": ["macrolide", "macrolides"],
+      "members": ["azithromycin", "clarithromycin", "erythromycin", "roxithromycin"]},
+    "aminoglycoside": {"label": "aminoglycosides", "aliases": ["aminoglycoside", "aminoglycosides"],
+      "members": ["amikacin", "gentamicin", "tobramycin", "streptomycin", "neomycin"]},
+    "tetracycline": {"label": "tetracyclines", "aliases": ["tetracycline", "tetracyclines"],
+      "members": ["doxycycline", "minocycline", "tetracycline"]},
+    "opioid": {"label": "opioids", "aliases": ["opioid", "opioids", "opiates"],
+      "members": ["tramadol", "codeine", "morphine", "tapentadol", "fentanyl", "oxycodone"]}
+  }
+}

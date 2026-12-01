@@ -1,0 +1,15 @@
+{
+  "_about": "Usual adult maximum total daily dose, by generic ingredient (lower-case, as in the Indian Medicine Dataset composition). Used only to ask the reviewer to check a prescription; never to change it. Conservative, widely published label values.",
+  "limits": {
+    "paracetamol": {"max_mg_per_day": 4000, "source": "WHO / FDA labelling"},
+    "ibuprofen": {"max_mg_per_day": 3200, "source": "FDA prescription label"},
+    "diclofenac": {"max_mg_per_day": 150, "source": "product labelling"},
+    "aceclofenac": {"max_mg_per_day": 200, "source": "EMA product information"},
+    "naproxen": {"max_mg_per_day": 1500, "source": "FDA label"},
+    "tramadol": {"max_mg_per_day": 400, "source": "FDA label"},
+    "cetirizine": {"max_mg_per_day": 10, "source": "product labelling"},
+    "levocetirizine": {"max_mg_per_day": 5, "source": "product labelling"},
+    "metformin": {"max_mg_per_day": 2550, "source": "FDA label (immediate release)"},
+    "domperidone": {"max_mg_per_day": 30, "source": "EMA 2014 restriction"}
+  }
+}

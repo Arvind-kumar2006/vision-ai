@@ -1,0 +1,22 @@
+{
+  "_about": "Words and abbreviations doctors write in India -> ICD-10-CM code. Codes not in data/medical/icd10cm_codes.txt are ignored at load time.",
+  "aliases": {
+    "viral fever": "B34.9", "fever": "R50.9", "pyrexia": "R50.9", "urti": "J06.9", "upper respiratory tract infection": "J06.9",
+    "lrti": "J22", "age": "A09", "acute gastroenteritis": "A09", "gastroenteritis": "A09", "uti": "N39.0",
+    "urinary tract infection": "N39.0", "htn": "I10", "hypertension": "I10", "dm": "E11.9", "t2dm": "E11.9",
+    "dm2": "E11.9", "type 2 diabetes": "E11.9", "diabetes": "E11.9", "diabetes mellitus": "E11.9", "t1dm": "E10.9",
+    "type 1 diabetes": "E10.9", "hypothyroidism": "E03.9", "hyperthyroidism": "E05.90", "gerd": "K21.9",
+    "acid reflux": "K21.9", "gastritis": "K29.70", "acidity": "K30", "dyspepsia": "K30", "migraine": "G43.909",
+    "headache": "R51.9", "asthma": "J45.909", "copd": "J44.9", "allergic rhinitis": "J30.9", "sinusitis": "J32.9",
+    "pharyngitis": "J02.9", "tonsillitis": "J03.90", "bronchitis": "J40", "pneumonia": "J18.9", "anemia": "D64.9",
+    "anaemia": "D64.9", "ihd": "I25.10", "cad": "I25.10", "dengue": "A90", "typhoid": "A01.00", "enteric fever": "A01.00",
+    "malaria": "B54", "tuberculosis": "A15.9", "tb": "A15.9", "koch's": "A15.9", "cough": "R05.9", "common cold": "J00",
+    "cold": "J00", "otitis media": "H66.90", "conjunctivitis": "H10.9", "dermatitis": "L30.9", "tinea": "B35.9",
+    "fungal infection": "B49", "osteoarthritis": "M19.90", "oa": "M19.90", "arthritis": "M19.90",
+    "low back pain": "M54.50", "lbp": "M54.50", "vertigo": "R42", "anxiety": "F41.9", "depression": "F32.A",
+    "insomnia": "G47.00", "dysmenorrhea": "N94.6", "dysmenorrhoea": "N94.6", "pcos": "E28.2", "pcod": "E28.2",
+    "constipation": "K59.00", "diarrhea": "R19.7", "diarrhoea": "R19.7", "vomiting": "R11.10", "abdominal pain": "R10.9",
+    "acne": "L70.9", "urticaria": "L50.9", "eczema": "L30.9", "obesity": "E66.9", "dyslipidemia": "E78.5",
+    "hyperlipidemia": "E78.5", "gout": "M10.9", "epilepsy": "G40.909", "seizure": "R56.9"
+  }
+}
