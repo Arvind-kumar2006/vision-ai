@@ -1,5 +1,5 @@
 [Unit]
-Description=Vision AI Backend (FastAPI + built React app)
+Description=Pehchaan Backend (FastAPI + built React app)
 After=network-online.target
 Wants=network-online.target
 

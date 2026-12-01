@@ -1,8 +1,8 @@
 # Backend image (Linux). OCR models are downloaded and checksum-verified at BUILD time by
 # scripts/setup_ocr_models.py, never at request time. On Linux requirements.txt installs the headless OpenCV
 # (no GUI libraries needed), which is also what rapidocr expects.
-#   docker build -t vision-ai-backend backend/
-#   docker run -p 8000:8000 --env-file backend/.env vision-ai-backend
+#   docker build -t pehchaan-backend backend/
+#   docker run -p 8000:8000 --env-file backend/.env pehchaan-backend
 FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1

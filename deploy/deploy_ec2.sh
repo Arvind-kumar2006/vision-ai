@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command EC2 setup for Vision AI.
+# One-command EC2 setup for Pehchaan.
 # Run on a fresh Ubuntu 24.04 instance as the `ubuntu` user:
 #
 #   bash deploy/deploy_ec2.sh
