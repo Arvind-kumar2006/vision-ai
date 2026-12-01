@@ -34,11 +34,6 @@ export default function PlantUses({ name, commonNames, guide, lang = 'en' }) {
         <h2 id="use-h" className="text-lg font-medium">
           {s.usesTitle}
         </h2>
-        {ok && data.source && (
-          <Source>
-            {s.writtenByAI} · {data.source.provider}
-          </Source>
-        )}
       </div>
 
       {guide.in_guide && (

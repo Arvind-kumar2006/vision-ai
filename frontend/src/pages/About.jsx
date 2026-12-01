@@ -102,7 +102,7 @@ export default function About() {
       <div className="space-y-2">
         <h1 className="text-2xl font-medium">About and credits</h1>
         <p className="text-ink-2">
-          Vision AI is a student project. It reads photos to answer one question: what is this, and what should I know?
+          Pehchaan is a student project. It reads photos to answer one question: what is this, and what should I know?
           It is not a medical device, and every answer shows where it came from.
         </p>
       </div>

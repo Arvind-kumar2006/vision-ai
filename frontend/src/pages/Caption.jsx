@@ -4,7 +4,6 @@ import { captionImage, getHealth } from '../api/client'
 import { CAPTION_MODELS, heatmapLabel, modelName } from '../lib/captionModels'
 import AttentionImage from '../components/AttentionImage'
 import PhotoPicker from '../components/PhotoPicker'
-import PrivacyNote from '../components/PrivacyNote'
 import { Banner, Button, Card, CardBody, Disclaimer, Spinner } from '../components/ui'
 import { photoProblem } from '../lib/photos'
 
@@ -196,7 +195,6 @@ export default function Caption() {
                 'Describe this photo'
               )}
             </Button>
-            <PrivacyNote feature="caption" />
           </CardBody>
         </Card>
 

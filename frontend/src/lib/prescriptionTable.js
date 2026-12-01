@@ -6,6 +6,7 @@ export function visibleColumns(medicines = []) {
   const cols = ['medicine']
   if (any((m) => m.db_info?.composition || m.known_brand?.composition || m.candidates?.length || m.non_medicine)) cols.push('contents')
   if (any((m) => m.strength)) cols.push('strength')
+  if (any((m) => m.dosage?.text || m.dosage_checks?.length)) cols.push('dosage')
   cols.push('status')
   return cols
 }

@@ -1,8 +1,8 @@
-import { Bookmark, CheckCircle2, ChevronDown, CircleHelp, Eye, Info, XCircle } from 'lucide-react'
+import { Bookmark, CheckCircle2, ChevronDown, CircleHelp, ClipboardCheck, Eye, Info, XCircle } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { analyzePrescription } from '../api/client'
 import PhotoPicker from '../components/PhotoPicker'
-import PrivacyNote from '../components/PrivacyNote'
+import { AllergyAlerts, ClinicalSummary, HowToTake, MedicineCodes, ReviewPanel } from '../components/prescription/Clinical'
 import { Banner, Button, Card, CardBody, Disclaimer, Disclosure, Source, Spinner } from '../components/ui'
 import { photoProblem } from '../lib/photos'
 import { LEVELS, visibleColumns } from '../lib/prescriptionTable'
@@ -93,7 +93,7 @@ function Composition({ med, pick, onPick }) {
           <option value="">Choose the right medicine</option>
           {candidates.map((c) => (
             <option key={c.name} value={c.name}>
-              {c.name}
+              {c.exact ? `${c.name} (matches the paper)` : c.name}
             </option>
           ))}
         </select>
@@ -225,6 +225,7 @@ const HEADINGS = {
   medicine: 'Medicine',
   contents: 'What’s in it',
   strength: 'Strength',
+  dosage: 'How to take it',
   status: 'Status',
 }
 
@@ -289,6 +290,11 @@ function MedicineTable({ medicines, picks, onPick, columns }) {
                       <Strength med={m} />
                     </td>
                   )}
+                  {show('dosage') && (
+                    <td className={td}>
+                      <HowToTake med={m} />
+                    </td>
+                  )}
                   <td className={td}>
                     <StatusBadge status={m.match_status} level={m.confidence_level} />
                     {m.in_ocr_text === false && <p className="mt-1 text-xs text-danger">Not found in the text that was read</p>}
@@ -297,6 +303,7 @@ function MedicineTable({ medicines, picks, onPick, columns }) {
                 {isOpen && (
                   <tr className="bg-raised">
                     <td colSpan={columns.length} className="space-y-3 border-b border-hairline px-3 pb-4">
+                      <MedicineCodes med={m} />
                       <ConfidenceFactors med={m} />
                       {confirmed && (m.db_info || m.what_for) && <DbDetails med={m} />}
                     </td>
@@ -311,7 +318,7 @@ function MedicineTable({ medicines, picks, onPick, columns }) {
   )
 }
 
-function Result({ result }) {
+function Result({ result, onReviewed }) {
   // Verify rows: the medicine the person chose stays in this browser.
   const [picks, setPicks] = useState({})
   const meds = result.medicines ?? []
@@ -319,7 +326,6 @@ function Result({ result }) {
   const toCheck = meds.filter(needsCheck).length
   const identified = meds.filter((m) => m.match_status === 'matched' || m.match_status === 'known_brand').length
   const lines = result.ocr_lines ?? []
-  const busy = result.status === 'ai_busy'
   const answer = meds.length
     ? `${identified} of ${meds.length} medicine${meds.length === 1 ? '' : 's'} identified${toCheck ? `. ${toCheck} need${toCheck === 1 ? 's' : ''} checking` : ''}`
     : 'No medicines found'
@@ -330,14 +336,10 @@ function Result({ result }) {
         <CardBody>
           <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
             <Source>read on this computer</Source>
-            {result.lines_sent_to_ai > 0 && <Source>medicine lines to AI</Source>}
+            <Source>PaddleOCR · BioBERT · drug dictionary</Source>
+            {result.review_status === 'reviewed' ? <Source>checked by you</Source> : <Source>draft, not yet checked</Source>}
           </p>
-          {busy && (
-            <Banner kind="limit" role="alert" title="AI busy">
-              The AI couldn’t help this time, so fewer medicines may be found. Try again in a few minutes. Below are the
-              medicine names found in the text that was read, checked against the medicine list.
-            </Banner>
-          )}
+          <AllergyAlerts alerts={result.allergy_alerts} />
           <h2 id="rx-answer" className="text-2xl font-medium tracking-tight">
             {answer}
           </h2>
@@ -362,8 +364,9 @@ function Result({ result }) {
               )}
             </>
           ) : (
-            !busy && <p className="text-ink-2">{result.message || 'No medicine lines were found. A flat photo of the whole page works best.'}</p>
+            <p className="text-ink-2">{result.message || 'No medicine lines were found. A flat photo of the whole page works best.'}</p>
           )}
+          <ClinicalSummary diagnoses={result.diagnoses} allergies={result.allergies} />
           {result.already_taking?.length > 0 && (
             <div className="text-sm">
               <p className="text-ink-2">Already taking (not part of this prescription)</p>
@@ -375,6 +378,16 @@ function Result({ result }) {
             </div>
           )}
           <div>
+            {meds.length > 0 && (
+              <Disclosure
+                title={result.review_status === 'reviewed' ? 'Checked: download the record' : 'Check this against the prescription'}
+                hint={result.review_status === 'reviewed' ? 'FHIR R4' : 'required before use'}
+                icon={ClipboardCheck}
+                defaultOpen
+              >
+                <ReviewPanel result={result} picks={picks} onReviewed={onReviewed} />
+              </Disclosure>
+            )}
             {result.review_notes?.length > 0 && (
               <Disclosure title="Review notes" hint={`${result.review_notes.length}`} icon={Info} defaultOpen>
                 <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -459,7 +472,6 @@ export default function Prescription() {
             )}
           </Button>
         )}
-        <PrivacyNote feature="prescription" />
       </CardBody>
     </Card>
   )
@@ -485,7 +497,7 @@ export default function Prescription() {
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
           <div className="lg:sticky lg:top-5">{photoCard}</div>
           <div className="min-w-0 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pr-2">
-            <Result key={result.id} result={result} />
+            <Result key={`${result.id}-${result.review_status}`} result={result} onReviewed={setResult} />
           </div>
         </div>
       ) : (

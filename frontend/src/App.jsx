@@ -46,7 +46,7 @@ function Header({ page, theme, onToggleTheme }) {
           <span className="grid size-7 place-items-center rounded-[7px] bg-accent text-on-accent">
             <Eye className="size-[18px]" strokeWidth={2} aria-hidden="true" />
           </span>
-          Vision AI
+          Pehchaan
         </a>
         <nav
           aria-label="Tools"
@@ -99,7 +99,7 @@ function Header({ page, theme, onToggleTheme }) {
 function Footer() {
   return (
     <footer className="mx-auto mt-8 flex w-full max-w-6xl flex-wrap gap-x-6 gap-y-1 border-t border-hairline px-4 py-5 text-xs text-ink-2 sm:px-6">
-      <span>Vision AI is a student project, not a medical device</span>
+      <span>Pehchaan is a student project, not a medical device</span>
       <a href="#/about" className="text-accent underline underline-offset-4">
         About and credits
       </a>

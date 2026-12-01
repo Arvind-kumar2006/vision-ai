@@ -75,10 +75,10 @@ export default function Allergens({ allergens }) {
         ) : allergens?.status === 'none_detected' ? (
           <p className="text-ink-2">No common allergens were found in the ingredients. Always check the printed pack.</p>
         ) : (
-          <div className="flex gap-3 rounded-control border border-hairline bg-raised p-3 sm:p-4" role="status">
-            <CircleHelp className="mt-0.5 size-5 shrink-0 text-ink-2" strokeWidth={1.75} aria-hidden="true" />
+          <div className="flex gap-3 rounded-control border border-warning-line bg-warning-soft p-3 sm:p-4" role="status">
+            <CircleHelp className="mt-0.5 size-5 shrink-0 text-warning" strokeWidth={1.75} aria-hidden="true" />
             <div className="space-y-2">
-              <p className="font-medium">Allergens unknown</p>
+              <p className="font-medium text-warning">Allergens unknown</p>
               <p className="text-sm">The ingredients list wasn’t read from this photo, so allergens can’t be checked. Check the pack, or take a photo of the ingredients list.</p>
             </div>
           </div>

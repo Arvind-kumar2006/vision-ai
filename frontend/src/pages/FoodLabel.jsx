@@ -2,14 +2,14 @@ import { Eye, FileText, Info } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { interpretProductLabel } from '../api/client'
 import PhotoPicker from '../components/PhotoPicker'
-import PrivacyNote from '../components/PrivacyNote'
 import Allergens from '../components/product-label/Allergens'
-import Explanation from '../components/product-label/Explanation'
+import Explanation, { AiScoreBadge, ScoreMeter, scoreTone, useExplanation } from '../components/product-label/Explanation'
 import NutriScoreStrip from '../components/product-label/NutriScore'
+import PrintedNutritionTable from '../components/product-label/PrintedNutritionTable'
 import NutritionTable from '../components/product-label/NutritionTable'
-import { Banner, Button, Card, CardBody, Disclaimer, Disclosure, Source, Spinner } from '../components/ui'
+import { Banner, Button, Card, CardBody, Disclosure, Source, Spinner } from '../components/ui'
 import { photoProblem } from '../lib/photos'
-import { verdict } from '../lib/verdict'
+import { novaVerdict, verdict } from '../lib/verdict'
 
 const NO_INGREDIENTS = /doesn't show the ingredients list/
 
@@ -54,7 +54,7 @@ function ScoreBreakdown({ ns }) {
             <th scope="row" className="py-2 text-left font-medium">Total</th>
             <td />
             <td className="py-2 text-right font-medium whitespace-nowrap">
-              {ns.points} points = {ns.grade}
+              {ns.score ?? ns.points} points = {ns.grade}
             </td>
           </tr>
         </tbody>
@@ -71,9 +71,16 @@ function ScoreBreakdown({ ns }) {
   )
 }
 
+function NovaBadge({ nova }) {
+  if (!nova) return null
+  const tone = nova.group >= 4 ? 'border border-danger-line bg-danger-soft text-danger' : nova.group === 3 ? 'border border-warning-line bg-warning-soft text-warning' : 'border border-success-line bg-success-soft text-success'
+  return <p className={`mt-2 inline-flex rounded-tag px-2 py-1 text-sm font-medium ${tone}`}>{nova.title} · {nova.detail}</p>
+}
+
 function Result({ result }) {
   const ns = result.nutriscore || {}
   const v = verdict(ns, result.nutrition_per_100)
+  const nova = novaVerdict({ nova_group: result.nova_group, ...(result.nova || {}) })
   const allergenUnknown = !(result.allergens?.contains?.length || result.allergens?.may_contain?.length) && result.allergens?.status !== 'none_detected'
   const photoNotes = (result.photo_notes ?? []).filter((n) => !(allergenUnknown && NO_INGREDIENTS.test(n)))
   const aiValues = Object.values(result.field_sources ?? {}).filter((s) => s === 'ai_from_text').length
@@ -81,6 +88,9 @@ function Result({ result }) {
   const perServing = !Object.keys(result.nutrition_per_100 ?? {}).length && Object.keys(result.nutrition_per_serving ?? {}).length > 0
   const fibreNote = ns.notes?.find((n) => n.startsWith('Fibre not available'))
   const quality = result.sanity_notes ?? []
+  const explanation = useExplanation(result)
+  const ai = explanation.status === 'ready' ? explanation.aiScore : null
+  const scoring = explanation.status === 'loading'
 
   return (
     <div className="space-y-4">
@@ -97,7 +107,34 @@ function Result({ result }) {
             <Source>from your photo</Source>
             {aiValues > 0 && <Source>{aiValues} value{aiValues === 1 ? '' : 's'} read by AI from the text</Source>}
           </p>
-          {v ? (
+          {ai ? (
+            <div className={`grid items-center gap-4 rounded-card border p-4 sm:grid-cols-[auto_1fr] sm:gap-6 sm:p-5 ${scoreTone(ai.score).soft} ${scoreTone(ai.score).line}`}>
+              <AiScoreBadge score={ai.score} outOf={ai.out_of} />
+              <div>
+                <h2 id="verdict-h" className={`text-2xl font-semibold tracking-tight ${scoreTone(ai.score).text}`}>
+                  {ai.verdict}
+                </h2>
+                {ai.reasons?.length > 0 && (
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {ai.reasons.map((r) => (
+                      <li key={r} className={`rounded-full border bg-card px-3 py-1 text-sm font-medium ${scoreTone(ai.score).line} ${scoreTone(ai.score).text}`}>
+                        {r}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <ScoreMeter score={ai.score} outOf={ai.out_of} />
+                <p className="mt-2 text-sm text-ink-2">AI health score from everything read on the label.</p>
+                <NovaBadge nova={nova} />
+                {v && (
+                  <div className="mt-3 flex items-center gap-3 text-sm text-ink-2">
+                    <NutriScoreStrip grade={v.grade} />
+                    <span>Nutri-Score</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : v ? (
             <div className="grid items-center gap-4 sm:grid-cols-[auto_1fr] sm:gap-6">
               <NutriScoreStrip grade={v.grade} />
               <div>
@@ -105,6 +142,7 @@ function Result({ result }) {
                   {v.title}
                 </h2>
                 {v.reason && <p className="mt-1">{v.reason}</p>}
+                <NovaBadge nova={nova} />
               </div>
             </div>
           ) : (
@@ -112,13 +150,16 @@ function Result({ result }) {
               <NutriScoreStrip grade={null} />
               <div>
                 <h2 id="verdict-h" className="text-2xl font-medium tracking-tight">
-                  No health score yet
+                  {scoring ? 'Working out the health score…' : 'No health score yet'}
                 </h2>
-                <p className="mt-1">
-                  {perServing
-                    ? 'Only per-serving values are printed, without the serving’s weight, so the score can’t be worked out.'
-                    : 'The nutrition table wasn’t read, so the score can’t be worked out.'}
-                </p>
+                {!scoring && (
+                  <p className="mt-1">
+                    {perServing
+                      ? 'Only per-serving values are printed, without the serving’s weight, so the score can’t be worked out.'
+                      : 'The nutrition table wasn’t read, so the score can’t be worked out.'}
+                  </p>
+                )}
+                <NovaBadge nova={nova} />
               </div>
             </div>
           )}
@@ -149,9 +190,39 @@ function Result({ result }) {
 
       <Allergens allergens={result.allergens} />
 
+      {(result.top_3_ingredients?.length > 0 || result.hidden_sugars?.length > 0) && (
+        <Card>
+          <CardBody className="space-y-3">
+            <h3 className="text-base font-medium">Ingredients to notice</h3>
+            {result.top_3_ingredients?.length > 0 && (
+              <div>
+                <p className="text-sm text-ink-2">Top 3 ingredients by weight</p>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {result.top_3_ingredients.map((ing, i) => {
+                    const flags = (result.top_3_flags || []).filter((f) => f.ingredient === ing).map((f) => f.flag)
+                    const flagged = flags.length > 0
+                    return (
+                      <span key={`${ing}-${i}`} className={`rounded-tag px-2 py-1 text-sm ${flagged ? 'border border-warning-line bg-warning-soft text-warning' : 'bg-raised text-ink-2'}`}>
+                        {i + 1}. {ing}{flagged ? ` (${flags.join(', ').replaceAll('_', ' ')})` : ''}
+                      </span>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {result.hidden_sugars?.length > 0 && (
+              <div>
+                <p className="text-sm text-ink-2">Hidden sugars detected</p>
+                <p className="text-sm">{result.hidden_sugars.join(', ')}</p>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      )}
+
       <Card>
         <CardBody>
-          <Explanation key={result.session_id} result={result} />
+          <Explanation state={explanation} />
           {result.tips?.length > 0 && (
             <ul className="list-disc space-y-1 pl-5 text-sm">
               {result.tips.map((t) => (
@@ -164,13 +235,17 @@ function Result({ result }) {
               <Disclosure title="Nutrition per serving" hint={`${Object.keys(result.nutrition_per_serving).length} values`} icon={FileText} defaultOpen>
                 <NutritionTable per100={result.nutrition_per_serving} basis="per serving" />
               </Disclosure>
+            ) : result.nutrition_rows?.length > 0 ? (
+              <Disclosure title="Nutrition facts" hint={`${result.nutrition_rows.length} rows from the label`} icon={FileText} defaultOpen>
+                <PrintedNutritionTable rows={result.nutrition_rows} serving={result.serving_size} flags={result.nutrition_flags} />
+              </Disclosure>
             ) : (
               <Disclosure title="Nutrition per 100 g" hint={`${Object.keys(result.nutrition_per_100 || {}).length} values`} icon={FileText} defaultOpen>
                 <NutritionTable per100={result.nutrition_per_100} basis={result.nutrition_basis} sources={result.field_sources} flags={result.nutrition_flags} />
               </Disclosure>
             )}
             {ns.breakdown?.length > 0 && ns.grade && (
-              <Disclosure title="How the score was worked out" hint={`${ns.points} points`} icon={Info}>
+              <Disclosure title="How the score was worked out" hint={(ns.score ?? ns.points) != null ? `${ns.score ?? ns.points} points` : ''} icon={Info}>
                 <ScoreBreakdown ns={ns} />
               </Disclosure>
             )}
@@ -198,7 +273,6 @@ function Result({ result }) {
               </Disclosure>
             )}
           </div>
-          <Disclaimer>Informational only, not a substitute for a dietitian. If you have an allergy, always check the printed pack.</Disclaimer>
         </CardBody>
       </Card>
 
@@ -288,7 +362,6 @@ export default function FoodLabel() {
                 )}
               </Button>
             )}
-            <PrivacyNote feature="label" />
           </CardBody>
         </Card>
 
@@ -304,7 +377,7 @@ export default function FoodLabel() {
             </Banner>
           )}
           {ok ? (
-            <Result result={result} />
+            <Result key={result.session_id} result={result} />
           ) : (
             <Card className="hidden lg:block">
               <CardBody>

@@ -6,6 +6,21 @@ const GRADE_WORDS = {
   D: 'less healthy',
   E: 'least healthy',
 }
+
+export const NOVA_WORDS = {
+  1: 'minimally processed',
+  2: 'processed culinary ingredients',
+  3: 'processed',
+  4: 'ultra-processed',
+}
+
+export function novaVerdict(nova) {
+  const group = typeof nova === 'object' ? nova?.nova_group ?? nova?.group : nova
+  if (!group) return null
+  const g = Number(group)
+  if (![1, 2, 3, 4].includes(g)) return null
+  return { group: g, title: `NOVA ${g}`, detail: NOVA_WORDS[g] }
+}
 const NAMES = {
   energy: 'energy',
   sugars: 'sugar',
@@ -46,8 +61,12 @@ export function verdict(nutriscore, per100) {
   return { grade: ns.grade, title, reason }
 }
 
-// Where each value came from: read from the photo by the OCR, or read by the AI from the OCR text.
+// Where each value came from.
 export const SOURCE_TAGS = {
   read_on_device: 'read from photo',
+  read_on_device_scaled_from_serving: 'scaled from serving',
   ai_from_text: 'AI read the text',
+  vlm: 'read by vision model',
+  vlm_scaled_from_serving: 'scaled from serving',
+  scaled_from_serving: 'scaled from serving',
 }

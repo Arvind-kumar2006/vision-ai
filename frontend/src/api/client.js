@@ -1,5 +1,5 @@
-// Local dev: Vite proxies `/api` to the FastAPI backend. On Vercel this is
-// set to the Hugging Face Space API, e.g.
+// Prefer env override, then local /api proxy.
+// For deployed Hugging Face backend, set:
 // VITE_API_BASE_URL=https://arvind112-vision-ai.hf.space/api
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -36,6 +36,15 @@ export function analyzePrescription(file) {
   const form = new FormData()
   form.append('file', file)
   return request('/prescription', { method: 'POST', body: form })
+}
+
+/** Human-in-the-loop review of a prescription draft -> reviewed result with its final FHIR Bundle. */
+export function reviewPrescription(id, edits) {
+  return request(`/prescription/${encodeURIComponent(id)}/review`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(edits),
+  })
 }
 
 // ---- Product Label Interpreter -------------------------------------------

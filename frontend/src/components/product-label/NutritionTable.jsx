@@ -8,6 +8,7 @@ const fmt = (v) => Number(Number(v).toFixed(2))
 export default function NutritionTable({ per100, basis, sources = {}, flags = {} }) {
   const rows = nutritionRows(per100)
   if (!rows.length) return <p className="text-sm text-ink-2">No nutrition values were found.</p>
+  const showSource = rows.some(({ key, missing }) => !missing && sources[key])
   const th = 'border-b border-control pb-2 text-xs font-medium text-ink-2'
   return (
     <table className="w-full border-collapse text-sm">
@@ -20,9 +21,11 @@ export default function NutritionTable({ per100, basis, sources = {}, flags = {}
           <th scope="col" className={`${th} pr-3 text-right`}>
             Amount
           </th>
-          <th scope="col" className={`${th} text-right`}>
-            Source
-          </th>
+          {showSource && (
+            <th scope="col" className={`${th} text-right`}>
+              Source
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -49,9 +52,11 @@ export default function NutritionTable({ per100, basis, sources = {}, flags = {}
                   </span>
                 )}
               </td>
-              <td className="border-b border-hairline py-2.5 text-right">
-                {!missing && sources[key] && <Source>{SOURCE_TAGS[sources[key]] || sources[key]}</Source>}
-              </td>
+              {showSource && (
+                <td className="border-b border-hairline py-2.5 text-right">
+                  {!missing && sources[key] && <Source>{SOURCE_TAGS[sources[key]] || sources[key]}</Source>}
+                </td>
+              )}
             </tr>
           )
         })}

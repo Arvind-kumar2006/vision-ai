@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { identifyPlant } from '../api/client'
 import PhotoPicker from '../components/PhotoPicker'
 import PlantUses from '../components/PlantUses'
-import PrivacyNote from '../components/PrivacyNote'
-import { Banner, Button, Card, CardBody, Disclaimer, Disclosure, Source, Spinner } from '../components/ui'
+import { Banner, Button, Card, CardBody, Disclosure, Source, Spinner } from '../components/ui'
 import { LANGS, saveLang, savedLang, strings } from '../lib/i18n'
 import { photoProblem } from '../lib/photos'
 
@@ -188,7 +187,6 @@ function Result({ result, lang, onLang }) {
               </table>
             </Disclosure>
           )}
-          <Disclaimer>{s.disclaimer}</Disclaimer>
         </CardBody>
       </Card>
     </div>
@@ -272,7 +270,6 @@ export default function Plant() {
                 'Identify this plant'
               )}
             </Button>
-            <PrivacyNote feature="plant" />
           </CardBody>
         </Card>
 
