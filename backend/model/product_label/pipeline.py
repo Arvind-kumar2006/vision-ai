@@ -506,12 +506,37 @@ class ProductLabelPipeline:
                 field_sources[k] = norm.field_sources.get(k, "vlm")
         nutrition_flags = {**norm.nutrition_flags, **row_flags}
         per_serving = dict(norm.per_serving)
+
+        # Same checks as the OCR path, on what the vision model read (keys spelled out, so
+        # "per_100ml" reads as "per 100ml").
+        read_text = "\n".join(_readable_lines(vlm_raw))
+        log.info("Vision model read: %s", read_text[:1500])
+        basis = norm.nutrition_basis
+        if basis != "per 100 mL" and _ML_BASIS.search(read_text) and not _G_BASIS.search(read_text):
+            basis = "per 100 mL"
+        notes: List[str] = []
+        fix = repair_energy_outlier(per100, read_text, sanity_check) if per100 else None
+        if fix:
+            per100[fix["key"]] = fix["new"]
+            field_sources[fix["key"]] = "fixed_by_energy_check"
+            notes.append(f"{fix['key'].replace('_g', '').replace('_', ' ').capitalize()} was read as {fix['old']:g} g, "
+                         f"which does not fit the energy on the label; {fix['new']:g} g fits. Check this value.")
+        if per100.get("fat_g") == 0:
+            for k in ("saturated_fat_g", "trans_fat_g"):
+                if per100.get(k) is None:
+                    per100[k] = 0.0
+                    field_sources[k] = "zero_because_no_fat"
+
+        # The energy warning was worked out on the values before the fix: work it out again.
+        confidence_warnings = atwater_check(per100)
+        photo_notes = [n for n in photo_notes if n not in norm.confidence_warnings] + confidence_warnings
+
         nutrition_rows = sync_rows(nutrition_rows, per100, field_sources)
         sanity = sanity_check(per100, "vlm") if per100 else {"ok": True, "notes": [], "failures": [], "source": "vlm"}
         if per100 and not sanity["ok"]:
             photo_notes.append(SANITY_NOTE)
 
-        ns = nutriscore.compute(per100, "beverage" if norm.nutrition_basis == "per 100 mL" else "general",
+        ns = nutriscore.compute(per100, "beverage" if basis == "per 100 mL" else "general",
                                 non_nutritive_sweeteners=has_sweetener)
         tips = tips_from_breakdown(ns, per100, has_sweetener)
 
@@ -539,7 +564,7 @@ class ProductLabelPipeline:
             "ingredients": ingredients,
             "ingredients_text": ingredients_text,
             "nutrition_per_100": per100,
-            "nutrition_basis": norm.nutrition_basis if (per100 or per_serving) else None,
+            "nutrition_basis": basis if (per100 or per_serving) else None,
             "nutrition_per_serving": per_serving,
             "nutrition_flags": nutrition_flags,
             "field_sources": field_sources,
@@ -557,7 +582,7 @@ class ProductLabelPipeline:
             "hidden_sugars": nova.get("hidden_sugars_found", []),
             "extraction_source": "vlm",
             "quality": quality,
-            "confidence_warnings": norm.confidence_warnings,
+            "confidence_warnings": confidence_warnings,
             "sanity": sanity if per100 else None,
             "sanity_notes": [] if sanity.get("ok", True) else [SANITY_NOTE],
             "photo_notes": photo_notes,
@@ -568,7 +593,7 @@ class ProductLabelPipeline:
             "label_type": "food",
             "label_facts": {"fields": {}, "unstructured_lines": transcript, "all_lines": transcript,
                             "product_name_on_label": norm.product_name},
-            "notes": [],
+            "notes": notes,
             "explanation": None,
             "explanation_source": None,
             "explanation_status": "pending",
