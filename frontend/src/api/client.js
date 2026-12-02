@@ -1,6 +1,6 @@
 // Prefer env override, then local /api proxy.
 // For deployed Hugging Face backend, set:
-// VITE_API_BASE_URL=https://arvind112-vision-ai.hf.space/api
+// VITE_API_BASE_URL=https://64-176-96-57.sslip.io/api
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
 async function request(path, options) {
