@@ -11,7 +11,7 @@ import { fonts } from '@/lib/theme'
 
 export default function ProfileScreen() {
   const { theme } = useTheme()
-  const { user, name, email, configured, signOut } = useAuth()
+  const { user, name, email, signOut } = useAuth()
   const signedIn = !!user
   const [savePrescriptions, setSavePrescriptions] = useState(() => getSettings().savePrescriptions)
 
@@ -55,7 +55,7 @@ export default function ProfileScreen() {
           ) : (
             <>
               <Text style={{ fontFamily: fonts.sans, fontSize: 18, fontWeight: '600', color: theme.ink }}>Guest</Text>
-              <Body muted>{configured ? 'Log in to see your name here.' : 'Sign in not set up yet.'}</Body>
+              <Body muted>Log in to see your name here.</Body>
             </>
           )}
         </View>
@@ -63,15 +63,14 @@ export default function ProfileScreen() {
 
       {signedIn ? (
         <View style={{ gap: 10 }}>
-          <Button label="Change password" icon="key-outline" variant="secondary" onPress={() => router.push('/reset-password')} />
           <Button label="Log out" icon="log-out-outline" variant="secondary" onPress={confirmLogout} />
         </View>
-      ) : configured ? (
+      ) : (
         <View style={{ gap: 10 }}>
           <Button label="Log in" icon="log-in-outline" onPress={() => router.push('/login')} />
           <Button label="Sign up" icon="person-add-outline" variant="secondary" onPress={() => router.push('/signup')} />
         </View>
-      ) : null}
+      )}
 
       <View style={{ gap: 10 }}>
         <SectionHeading>History</SectionHeading>

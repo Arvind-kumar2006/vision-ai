@@ -50,5 +50,15 @@ class Settings:
         if o.strip()
     )
 
+    # Accounts (app/auth.py, app/db.py): users and refresh tokens live in MongoDB.
+    mongodb_uri: str = os.getenv("MONGODB_URI", "").strip()
+    mongodb_db: str = os.getenv("MONGODB_DB", "pehchaan").strip() or "pehchaan"
+    # Signs the access tokens. Long random text, kept secret, the same on every server.
+    jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
+    access_token_minutes: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "15"))
+    refresh_token_days: int = int(os.getenv("REFRESH_TOKEN_DAYS", "30"))
+    # true: every feature needs a logged-in user (401 otherwise). false: guests are allowed too.
+    auth_required: bool = os.getenv("AUTH_REQUIRED", "false").strip().lower() in ("1", "true", "yes", "on")
+
 
 settings = Settings()

@@ -2,7 +2,7 @@ import { Text, TextInput, View, type TextInputProps } from 'react-native'
 import { useTheme } from '@/components/ThemeProvider'
 import { fonts } from '@/lib/theme'
 
-/** Labelled text box used by the login, sign up and reset screens. */
+/** Labelled text box used by the login and sign up screens. */
 export function AuthField({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
   const { theme } = useTheme()
   return (

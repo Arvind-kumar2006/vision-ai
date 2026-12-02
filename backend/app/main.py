@@ -2,11 +2,14 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from .auth import current_user
 from .config import settings
+from .db import open_store
+from .routes import auth as auth_routes
 from .routes import caption, health, plant, prescription, product_label
 from .services.caption_service import CaptionService
 from .services.plant_service import PlantService
@@ -22,7 +25,10 @@ async def lifespan(app: FastAPI):
     app.state.prescription_service = PrescriptionService()
     app.state.product_label_service = ProductLabelService()
     app.state.plant_service = PlantService()
+    app.state.auth_store = await open_store()  # MongoDB users + refresh tokens (None if not set up)
     yield
+    if app.state.auth_store is not None:
+        await app.state.auth_store.close()
 
 
 app = FastAPI(
@@ -42,10 +48,13 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(health.root_router)  # GET /health alias
-app.include_router(caption.router)
-app.include_router(prescription.router)
-app.include_router(product_label.router)
-app.include_router(plant.router)
+app.include_router(auth_routes.router)  # /api/auth: signup, login, refresh, logout, me
+# Protected routes: every feature checks the access token (app/auth.py); /api/health and /api/auth stay open.
+signed_in = [Depends(current_user)]
+app.include_router(caption.router, dependencies=signed_in)
+app.include_router(prescription.router, dependencies=signed_in)
+app.include_router(product_label.router, dependencies=signed_in)
+app.include_router(plant.router, dependencies=signed_in)
 
 
 # Serve the built React app if `frontend/dist` exists (production mode).

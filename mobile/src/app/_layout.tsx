@@ -78,12 +78,12 @@ function Intro() {
 
 /**
  * Log in comes first. Until the user is logged in, only the sign-in screens can be opened;
- * after that, every feature. If sign in is not set up (no Supabase keys), the app stays open as a guest.
+ * after that, every feature.
  */
 function AppStack() {
   const { theme } = useTheme()
-  const { user, configured, loading } = useAuth()
-  const signedIn = !configured || !!user
+  const { user, loading } = useAuth()
+  const signedIn = !!user
 
   // Wait for the saved session so a logged-in user never sees the log in screen flash.
   if (loading) return <View style={{ flex: 1, backgroundColor: theme.page }} />
@@ -104,8 +104,6 @@ function AppStack() {
         <Stack.Screen name="login" />
         <Stack.Screen name="signup" options={slide} />
       </Stack.Protected>
-      <Stack.Screen name="forgot-password" options={slide} />
-      <Stack.Screen name="reset-password" options={slide} />
       <Stack.Screen name="+not-found" />
     </Stack>
   )

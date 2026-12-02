@@ -18,6 +18,11 @@ python-multipart>=0.0.9
 httpx>=0.27            # used by fastapi.testclient in tests/
 python-dotenv>=1.0
 
+# Accounts: log in / sign up (app/auth.py, app/db.py)
+pymongo>=4.10          # MongoDB (async client)
+PyJWT>=2.8             # access tokens
+bcrypt>=4.1            # password hashing
+
 # Prescriptions and food labels (ADR-005)
 openai>=1.40           # one OpenAI-compatible client: OpenRouter (free model) with Groq as backup
 rapidfuzz>=3.0         # medicine-name matching against the Indian Medicine Dataset

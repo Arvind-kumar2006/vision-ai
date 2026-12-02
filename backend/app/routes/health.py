@@ -1,6 +1,7 @@
 """Health / readiness endpoint."""
 from fastapi import APIRouter, Request
 
+from ..auth import auth_status
 from ..schemas import HealthResponse
 from model.common.llm import default_llm
 from model.product_label.vlm_extractor import providers as vlm_providers
@@ -27,6 +28,7 @@ def health(request: Request) -> HealthResponse:
             "medicine_db": getattr(prescription, "medicine_db", "unavailable"),
             "product_label": getattr(getattr(request.app.state, "product_label_service", None), "status", "unavailable"),
             "plant": getattr(getattr(request.app.state, "plant_service", None), "status", "unavailable"),
+            "auth": auth_status(),  # required | optional | off
         },
         ai={"providers": default_llm().describe(),   # provider order and models (never keys)
             "vision": [{"provider": p, "model": m} for p, _, _, m in vlm_providers()]},
