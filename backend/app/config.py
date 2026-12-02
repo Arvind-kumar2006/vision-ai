@@ -40,7 +40,7 @@ class Settings:
     allowed_types: tuple = ("image/jpeg", "image/png", "image/webp")
 
     # Prescriptions and food labels: OCR models (weights/ocr/, see scripts/setup_ocr_models.py) and the AI
-    # (OPENROUTER_API_KEY / OPENROUTER_MODEL, backup GROQ_API_KEY / GROQ_MODEL) are read by
+    # (GROQ_API_KEY / GROQ_MODEL first, backup OPENROUTER_API_KEY / OPENROUTER_MODEL) are read by
     # model/common/ocr.py and model/common/llm.py directly from the environment.
     cors_origins: tuple = tuple(
         o.strip()

@@ -295,7 +295,7 @@ POST /api/plant/uses       {scientific_name, common_names, lang} -> medicinal us
 - This feature does not use the OCR models or the medicine database. See `tests/test_plant.py` (network mocked).
 
 ### AI (`model/common/llm.py`)
-- **One free OpenRouter text model** (`OPENROUTER_MODEL`, must end in `:free`), **Groq as the single backup** (`GROQ_MODEL`). The official `openai` SDK talks to both. One try per provider, plus **one short wait-and-retry** only for an HTTP 429 whose `retry-after` is ≤ 10 s. No budget files and no caches in the app. Keys are never logged.
+- **Groq first** (`GROQ_MODEL`, fast), **one free OpenRouter text model as the single backup** (`OPENROUTER_MODEL`, must end in `:free`). The official `openai` SDK talks to both. Groq gets **8 s** (`LLM_TIMEOUT_S`), OpenRouter **12 s** (`LLM_BACKUP_TIMEOUT_S`); a long answer gets 1 s per 200 output tokens if that is more. So the slowest case is about 20 s, then the rule-based result. One try per provider, plus **one short wait-and-retry** only for an HTTP 429 whose `retry-after` is ≤ 3 s. No budget files and no caches in the app. Keys are never logged.
 - **Text only:** no image is ever sent to an AI.
 - **Configuration:** `.env.example` is the up-to-date template. Older variable names sometimes left in a local `.env` (`TROCR_*`, `LLM_PROVIDER_ORDER`, `OPENROUTER_*_MODELS`, `PRESCRIPTION_*`) are no longer read by any code.
 

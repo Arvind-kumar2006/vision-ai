@@ -1,7 +1,11 @@
-"""The one AI client: a free OpenRouter text model, with Groq as the single backup. Text only (no images).
+"""The one AI client: Groq first (fast), with a free OpenRouter text model as the single backup. Text only.
 
-    OPENROUTER_API_KEY + OPENROUTER_MODEL (must end in ":free"; default nvidia/nemotron-3-ultra-550b-a55b:free)
-    GROQ_API_KEY + GROQ_MODEL (backup; default qwen/qwen3.8-27b)
+    GROQ_API_KEY + GROQ_MODEL (first; default qwen/qwen3.8-27b), waits at most LLM_TIMEOUT_S (default 8 s)
+    OPENROUTER_API_KEY + OPENROUTER_MODEL (backup; must end in ":free"; default
+        nvidia/nemotron-3-ultra-550b-a55b:free), waits at most LLM_BACKUP_TIMEOUT_S (default 12 s)
+
+Long answers (e.g. a translation with max_tokens=2500) get a little more time: see ``_timeout``. So the
+slowest case is about 8 + 12 = 20 s before the caller falls back to its rule-based result.
 
 Both are OpenAI-compatible, so the official ``openai`` SDK talks to both. If both fail (limits, network,
 no key) ``complete`` raises AIBusy and the caller shows its "AI busy" result. One retry per provider, only
@@ -26,10 +30,13 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
 DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
-TIMEOUT_S = 30.0
+TIMEOUT_S = 8.0            # first provider (Groq usually answers in 1-3 s)
+BACKUP_TIMEOUT_S = 12.0    # backup (free OpenRouter models are slower)
+# Every answer may take at least this long (output tokens per second), so long answers are not cut off.
+MIN_TOKENS_PER_S = 200.0
 # A per-minute limit (HTTP 429) usually clears in seconds; the provider says how long in "retry-after".
-# One wait-and-retry per provider when that wait is this short; longer limits (daily quota) fail fast.
-RETRY_AFTER_MAX_S = 10.0
+# One wait-and-retry per provider when that wait is this short; a longer wait goes straight to the backup.
+RETRY_AFTER_MAX_S = 3.0
 AI_BUSY_NOTE = "AI busy: details not extracted. Try again in a few minutes."
 
 
@@ -47,6 +54,7 @@ class Provider:
     model: str
     client: Any = field(repr=False)
     extra_body: Dict[str, Any] = field(default_factory=dict)
+    timeout: float = TIMEOUT_S
 
 
 def _client(base_url: str, api_key: str, headers: Optional[Dict[str, str]] = None):
@@ -54,20 +62,39 @@ def _client(base_url: str, api_key: str, headers: Optional[Dict[str, str]] = Non
     return OpenAI(base_url=base_url, api_key=api_key, timeout=TIMEOUT_S, max_retries=0, default_headers=headers)
 
 
+def _seconds(env: Dict[str, str], name: str, default: float) -> float:
+    try:
+        value = float(env.get(name, "") or default)
+    except ValueError:
+        log.warning("%s is not a number; using %.0f s", name, default)
+        return default
+    return value if value > 0 else default
+
+
+def _timeout(p: Provider, max_tokens: int) -> float:
+    """The provider's limit, or more for a long answer (max_tokens / MIN_TOKENS_PER_S)."""
+    return max(p.timeout, max_tokens / MIN_TOKENS_PER_S)
+
+
 def providers_from_env(env: Optional[Dict[str, str]] = None) -> List[Provider]:
+    """Groq first (fast), then the free OpenRouter model as the backup."""
     env = os.environ if env is None else env
     out: List[Provider] = []
+    key = env.get("GROQ_API_KEY", "").strip()
+    if key:
+        out.append(Provider("Groq", env.get("GROQ_MODEL", DEFAULT_GROQ_MODEL).strip(), _client(GROQ_BASE_URL, key),
+                            timeout=_seconds(env, "LLM_TIMEOUT_S", TIMEOUT_S)))
     key = env.get("OPENROUTER_API_KEY", "").strip()
     model = env.get("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip()
     if key and model.endswith(":free"):        # free models only, never a paid one
+        # The first provider gets LLM_TIMEOUT_S; the backup gets LLM_BACKUP_TIMEOUT_S.
+        name = "LLM_BACKUP_TIMEOUT_S" if out else "LLM_TIMEOUT_S"
         out.append(Provider("OpenRouter", model, _client(
             OPENROUTER_BASE_URL, key, {"HTTP-Referer": env.get("OPENROUTER_REFERER", "http://localhost"), "X-Title": "Pehchaan"}),
-            {"reasoning": {"enabled": False}}))   # reasoning models otherwise answer with nothing
+            {"reasoning": {"enabled": False}},   # reasoning models otherwise answer with nothing
+            timeout=_seconds(env, name, BACKUP_TIMEOUT_S if out else TIMEOUT_S)))
     elif key:
         log.warning("OPENROUTER_MODEL is not a ':free' model; OpenRouter is not used")
-    key = env.get("GROQ_API_KEY", "").strip()
-    if key:
-        out.append(Provider("Groq", env.get("GROQ_MODEL", DEFAULT_GROQ_MODEL).strip(), _client(GROQ_BASE_URL, key)))
     return out
 
 
@@ -84,14 +111,15 @@ class LLM:
     def available(self) -> bool:
         return bool(self.providers)
 
-    def describe(self) -> List[Dict[str, str]]:
-        return [{"provider": p.name, "model": p.model} for p in self.providers]
+    def describe(self) -> List[Dict[str, Any]]:
+        return [{"provider": p.name, "model": p.model, "timeout_s": p.timeout} for p in self.providers]
 
     def complete(self, system: str, user: str, max_tokens: int = 500, json_mode: bool = False) -> Dict[str, Any]:
         """{"text", "provider", "model", "ms"} from the first provider that answers; AIBusy if none does."""
         attempts = []
         for p in self.providers:
             request: Dict[str, Any] = dict(model=p.model, temperature=0.1, max_tokens=max_tokens,
+                                           timeout=_timeout(p, max_tokens),
                                            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
             if json_mode:
                 request["response_format"] = {"type": "json_object"}
