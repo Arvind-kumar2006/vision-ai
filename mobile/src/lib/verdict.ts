@@ -80,4 +80,6 @@ export const SOURCE_TAGS: Record<string, string> = {
   vlm: 'read by vision model',
   vlm_scaled_from_serving: 'scaled from serving',
   scaled_from_serving: 'scaled from serving',
+  fixed_by_energy_check: 'fixed to match energy',
+  zero_because_no_fat: '0 because fat is 0',
 }

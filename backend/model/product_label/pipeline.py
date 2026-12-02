@@ -247,12 +247,48 @@ def missing_values(text: str, per100: Dict[str, float]) -> List[str]:
 
 
 def _num_supported(num: float, text: str) -> bool:
-    # Loose check: exact/rounded string forms may appear; don't hard-reject math conversions.
-    # We still record unsupported values as warnings in caller.
+    """True when the number is printed in the text as a whole number token: "60" must not match
+    inside "160" or "0.60", or a misread could pass as printed."""
     for fmt in (f"{num:g}", f"{num:.1f}", f"{num:.2f}", str(int(num)) if float(num).is_integer() else None):
-        if fmt and fmt in text:
+        if fmt and re.search(rf"(?<![\d.,]){re.escape(fmt)}(?![\d]|[.,]\d)", text):
             return True
     return False
+
+
+_ML_BASIS = re.compile(r"(?:per|/)\s*100\s*m[lL]|\b100\s*m[lL]\b", re.I)
+_G_BASIS = re.compile(r"(?:per|/)\s*100\s*g(?:m|ms|rams?)?\b|\b100\s*g\b", re.I)
+_MACROS = (("protein_g", 4.0), ("carbohydrate_g", 4.0), ("fat_g", 9.0))
+_NUM_RX = re.compile(r"(?<![\d.,])\d{1,3}(?:[.,]\d{1,2})?(?![\d])")
+
+
+def repair_energy_outlier(per100: Dict[str, float], text: str, check) -> Optional[Dict[str, Any]]:
+    """When energy and the macros don't add up, test each macro on its own: if replacing exactly one of
+    them with a number printed on the label makes energy balance, that one was misread (e.g. "0 g" read as
+    "60"). Returns {"key", "old", "new"} or None when no single fix, or more than one, works."""
+    before = check(per100, "label")
+    if not any(f.get("check") == "energy_balance" for f in before.get("failures", [])):
+        return None
+    printed = sorted({float(m.replace(",", ".")) for m in _NUM_RX.findall(text)})
+    fixes = []
+    for key, _factor in _MACROS:
+        if per100.get(key) is None:
+            continue
+        good = []
+        for n in printed:
+            if n == per100[key] or n > 100:
+                continue
+            trial = dict(per100)
+            trial[key] = n
+            res = check(trial, "label")
+            if not any(f.get("check") == "energy_balance" for f in res.get("failures", [])) \
+                    and len(res.get("failures", [])) < len(before.get("failures", [])):
+                good.append(n)
+        if good:
+            kcal = per100.get("energy_kcal") or (per100.get("energy_kj") or 0) / 4.184
+            others = sum(f * per100.get(k, 0) for k, f in _MACROS if k != key)
+            implied = (kcal - others) / _factor
+            fixes.append({"key": key, "old": per100[key], "new": min(good, key=lambda n: abs(n - implied))})
+    return fixes[0] if len(fixes) == 1 else None
 
 
 def ai_values(llm: LLM, ocr_text: str, keys: List[str]) -> Dict[str, Any]:
@@ -566,6 +602,9 @@ class ProductLabelPipeline:
         parsed_per100 = to_per100(raw, source="read_on_device")
         per100 = dict(parsed_per100.get("per100") or {})
         basis = parsed_per100.get("basis")
+        # Header not read as "per 100 ml" but the label is clearly a drink measured in ml: use mL.
+        if basis == "per 100 g" and _ML_BASIS.search(text) and not _G_BASIS.search(text):
+            basis = "per 100 mL"
         per_serving = per_serving_values(raw)
         field_sources = dict(parsed_per100.get("field_sources") or {})
         flags = dict(parsed_per100.get("flags") or {})
@@ -618,6 +657,19 @@ class ProductLabelPipeline:
         if per100 or per_serving:   # values were read fine: the glare warning is just noise
             photo_notes = [n for n in photo_notes if n != GLARE_NOTE]
 
+        fix = repair_energy_outlier(per100, text, sanity_check) if per100 else None
+        if fix:
+            per100[fix["key"]] = fix["new"]
+            field_sources[fix["key"]] = "fixed_by_energy_check"
+            notes.append(f"{fix['key'].replace('_g', '').replace('_', ' ').capitalize()} was read as {fix['old']:g} g, "
+                         f"which does not fit the energy on the label; {fix['new']:g} g fits. Check this value.")
+        # No fat means no saturated or trans fat: many labels skip those rows when total fat is 0.
+        if per100.get("fat_g") == 0:
+            for k in ("saturated_fat_g", "trans_fat_g"):
+                if per100.get(k) is None:
+                    per100[k] = 0.0
+                    field_sources[k] = "zero_because_no_fat"
+
         sanity = sanity_check(per100, "label")
         if per100 and not sanity["ok"]:
             photo_notes.append(SANITY_NOTE)
@@ -634,7 +686,7 @@ class ProductLabelPipeline:
         additives = _merge_nova_additives(additives, nova, extract_ins_codes(ingredients_text))
         has_sweetener = has_sweetener or any(a.get("non_nutritive_sweetener") or a.get("is_sweetener") for a in additives)
 
-        ns = nutriscore.compute(per100, "beverage" if raw.get("basis", {}).get("basis") == "per 100 mL" else "general",
+        ns = nutriscore.compute(per100, "beverage" if basis == "per 100 mL" else "general",
                                 non_nutritive_sweeteners=has_sweetener)
         tips = tips_from_breakdown(ns, per100, has_sweetener)
 
@@ -655,7 +707,7 @@ class ProductLabelPipeline:
             "ingredients": split_ingredients(ingredients_text),
             "ingredients_text": ingredients_text,
             "nutrition_per_100": per100,
-            "nutrition_basis": raw.get("basis", {}).get("basis") or (norm_basis(per100, per_serving)),
+            "nutrition_basis": (basis if per100 else None) or norm_basis(per100, per_serving),
             "nutrition_per_serving": per_serving,
             "nutrition_flags": flags,
             "field_sources": field_sources,

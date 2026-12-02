@@ -156,7 +156,11 @@ function Result({ result }) {
                   <p className="mt-1">
                     {perServing
                       ? 'Only per-serving values are printed, without the serving’s weight, so the score can’t be worked out.'
-                      : 'The nutrition table wasn’t read, so the score can’t be worked out.'}
+                      : Object.keys(result.nutrition_per_100 ?? {}).length
+                        ? quality.length
+                          ? 'Some values look misread, so the score is held back. Check the values below.'
+                          : 'Some values needed for the score are not on the label.'
+                        : 'The nutrition table wasn’t read, so the score can’t be worked out.'}
                   </p>
                 )}
                 <NovaBadge nova={nova} />
@@ -240,7 +244,7 @@ function Result({ result }) {
                 <PrintedNutritionTable rows={result.nutrition_rows} serving={result.serving_size} flags={result.nutrition_flags} />
               </Disclosure>
             ) : (
-              <Disclosure title="Nutrition per 100 g" hint={`${Object.keys(result.nutrition_per_100 || {}).length} values`} icon={FileText} defaultOpen>
+              <Disclosure title={`Nutrition ${result.nutrition_basis || 'per 100 g'}`} hint={`${Object.keys(result.nutrition_per_100 || {}).length} values`} icon={FileText} defaultOpen>
                 <NutritionTable per100={result.nutrition_per_100} basis={result.nutrition_basis} sources={result.field_sources} flags={result.nutrition_flags} />
               </Disclosure>
             )}
