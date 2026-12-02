@@ -103,6 +103,8 @@ function AppStack() {
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />
         <Stack.Screen name="signup" options={slide} />
+        <Stack.Screen name="forgot-password" options={slide} />
+        <Stack.Screen name="reset-password" options={slide} />
       </Stack.Protected>
       <Stack.Screen name="+not-found" />
     </Stack>

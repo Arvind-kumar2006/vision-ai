@@ -36,6 +36,13 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Pehchaan uses the camera so you can photograph what you want to analyse.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#1e4f91",

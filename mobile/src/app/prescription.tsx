@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { analyzePrescription } from '@/api/client'
 import { RxIllustration } from '@/components/Decorations'
-import { DividerWithText, HowItWorks, ResultTips, SafetyBanner } from '@/components/FeatureUI'
+import { HowItWorks, ResultTips, SafetyBanner } from '@/components/FeatureUI'
 import { PhotoField } from '@/components/PhotoPicker'
 import { MedicineCard } from '@/components/prescription/MedicineCard'
 import { DetailSection, LoadingResult, ResultError, ResultSummary } from '@/components/result/ResultParts'
@@ -18,7 +18,8 @@ import {
   SourceTag,
 } from '@/components/ui'
 import { addHistory } from '@/lib/history'
-import { Photo } from '@/lib/photos'
+import { Photo, photoFromParams } from '@/lib/photos'
+import { useLocalSearchParams } from 'expo-router'
 import { MedicineItem, PrescriptionResult } from '@/types/api'
 
 const NEEDS_CHECK = (item: MedicineItem) =>
@@ -32,7 +33,8 @@ const RX_STEPS = [
 ]
 
 export default function PrescriptionScreen() {
-  const [photo, setPhoto] = useState<Photo | null>(null)
+  const params = useLocalSearchParams<{ photo?: string; uri?: string; width?: string; height?: string }>()
+  const [photo, setPhoto] = useState<Photo | null>(() => photoFromParams(params))
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<PrescriptionResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -105,6 +107,20 @@ export default function PrescriptionScreen() {
       title="Prescription"
       subtitle="Photograph a prescription to see each medicine, its dose and what it’s for."
     >
+      {!result && !loading ? (
+        <HowItWorks
+          steps={[
+            { number: 1, icon: 'camera-outline', title: 'Take a photo' },
+            { number: 2, icon: 'scan-outline', title: 'We read each line' },
+            { number: 3, icon: 'medkit-outline', title: 'See each medicine' },
+          ]}
+        />
+      ) : null}
+
+      {!result && !loading ? <ResultTips tips={['Good light, no shadows', 'The whole page in frame']} /> : null}
+
+      {!result && !loading ? <SafetyBanner /> : null}
+
       <Card>
         <PhotoField
           photo={photo}
@@ -126,31 +142,9 @@ export default function PrescriptionScreen() {
             disabled={!photo}
             loading={loading}
           />
-        ) : (
-          <>
-            <DividerWithText text="or" />
-            <ResultTips
-              tips={[
-                'Good light, no shadows',
-                'The whole page in frame',
-              ]}
-            />
-          </>
-        )}
+        ) : null}
 
       </Card>
-
-      {!result && !loading ? (
-        <HowItWorks
-          steps={[
-            { number: 1, icon: 'camera-outline', title: 'Take a photo' },
-            { number: 2, icon: 'scan-outline', title: 'We read each line' },
-            { number: 3, icon: 'medkit-outline', title: 'See each medicine' },
-          ]}
-        />
-      ) : null}
-
-      {!result && !loading ? <SafetyBanner /> : null}
 
       {loading ? <LoadingResult steps={RX_STEPS} title="Reading the prescription…" /> : null}
       {error ? <ResultError message={error} onRetry={read} /> : null}

@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
@@ -46,30 +47,47 @@ export default function HistoryScreen() {
   return (
     <Screen title="History" subtitle="Saved only on this phone" showBack={false} headerRight={<ProfileButton />}>
       {!hasAny ? (
-        <EmptyState icon="time-outline" title="No scans yet" text="Your results will show up here." />
+        <View style={{ gap: 16 }}>
+          <EmptyState icon="time-outline" title="No scans yet" text="Scan a photo and your results will show up here." />
+          <Button label="Scan a photo" icon="camera" onPress={() => router.navigate('/camera')} />
+        </View>
       ) : (
-        <View style={{ gap: 10 }}>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search scans"
-            placeholderTextColor={theme.ink3}
-            accessibilityLabel="Search scans"
-            autoCorrect={false}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
+        <View style={{ gap: 12 }}>
+          <View
             style={{
-              minHeight: 46,
-              borderRadius: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              minHeight: 52,
+              borderRadius: 12,
               borderWidth: 1,
               borderColor: theme.control,
               backgroundColor: theme.card,
-              paddingHorizontal: 14,
-              fontFamily: fonts.sans,
-              fontSize: 14,
-              color: theme.ink,
+              paddingHorizontal: 16,
             }}
-          />
+          >
+            <Ionicons name="search" size={20} color={theme.ink3} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search scans"
+              placeholderTextColor={theme.ink3}
+              accessibilityLabel="Search scans"
+              autoCorrect={false}
+              returnKeyType="search"
+              style={{ flex: 1, minHeight: 48, fontFamily: fonts.sans, fontSize: 16, color: theme.ink }}
+            />
+            {query ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                onPress={() => setQuery('')}
+                style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons name="close-circle" size={20} color={theme.ink3} />
+              </Pressable>
+            ) : null}
+          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {FILTERS.map((filter) => {
               const active = filter.feature === feature
@@ -80,8 +98,9 @@ export default function HistoryScreen() {
                   accessibilityState={{ selected: active }}
                   onPress={() => setFeature(filter.feature)}
                   style={({ pressed }) => ({
-                    paddingHorizontal: 14,
-                    paddingVertical: 8,
+                    minHeight: 48,
+                    justifyContent: 'center',
+                    paddingHorizontal: 16,
                     borderRadius: 999,
                     borderWidth: 1,
                     borderColor: active ? theme.accent : theme.hairline,
@@ -92,7 +111,7 @@ export default function HistoryScreen() {
                   <Text
                     style={{
                       fontFamily: fonts.sans,
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: '600',
                       color: active ? theme.onAccent : theme.ink2,
                     }}
@@ -105,7 +124,17 @@ export default function HistoryScreen() {
           </ScrollView>
 
           {items.length === 0 ? (
-            <EmptyState icon="search-outline" title="No matches" text="Try another word or filter." />
+            <View style={{ gap: 12 }}>
+              <EmptyState icon="search-outline" title="No matches" text="Try another word or filter." />
+              <Button
+                label="Clear search and filter"
+                variant="secondary"
+                onPress={() => {
+                  setQuery('')
+                  setFeature(undefined)
+                }}
+              />
+            </View>
           ) : (
             items.map((item) => (
               <HistoryRow

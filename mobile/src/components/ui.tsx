@@ -68,7 +68,7 @@ export function Screen({
                     {
                       width: 44,
                       height: 44,
-                      borderRadius: 14,
+                      borderRadius: 12,
                       backgroundColor: theme.card,
                       borderWidth: 1,
                       borderColor: theme.hairline,
@@ -119,7 +119,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
       style={[
         {
           backgroundColor: theme.card,
-          borderRadius: 24,
+          borderRadius: 16,
           borderWidth: 1,
           borderColor: theme.hairline,
           padding: 16,
@@ -172,8 +172,8 @@ export function Body({
       style={[
         {
           fontFamily: mono ? fonts.mono : fonts.sans,
-          fontSize: 14,
-          lineHeight: 21,
+          fontSize: 16,
+          lineHeight: 24,
           color: muted ? theme.ink2 : theme.ink,
         },
         style,
@@ -204,7 +204,7 @@ export function Button({
   const { theme } = useTheme()
   const variants = {
     primary: { backgroundColor: theme.accent, borderColor: theme.accent, color: theme.onAccent },
-    secondary: { backgroundColor: theme.card, borderColor: theme.control, color: theme.ink },
+    secondary: { backgroundColor: theme.accentSoft, borderColor: theme.accentSoft, color: theme.accent },
     ghost: { backgroundColor: 'transparent', borderColor: theme.hairline, color: theme.ink2 },
     danger: { backgroundColor: theme.dangerSoft, borderColor: theme.dangerLine, color: theme.danger },
   }[variant]
@@ -267,7 +267,7 @@ export function ActionButton({
       style={({ pressed }) => [
         {
           minHeight: 52,
-          borderRadius: 12,
+          borderRadius: 8,
           backgroundColor: fill,
           flexDirection: 'row',
           alignItems: 'center',
@@ -314,9 +314,9 @@ export function IconButton({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          width: 44,
-          height: 44,
-          borderRadius: 10,
+          width: 48,
+          height: 48,
+          borderRadius: 8,
           borderWidth: 1,
           borderColor: theme.hairline,
           backgroundColor: pressed ? theme.raised : theme.card,
@@ -382,7 +382,7 @@ export function Banner({
         flexDirection: 'row',
         gap: 10,
         padding: 12,
-        borderRadius: 10,
+        borderRadius: 12,
         backgroundColor: colors.bg,
         borderLeftWidth: 4,
         borderLeftColor: colors.line,
@@ -390,9 +390,9 @@ export function Banner({
     >
       <Ionicons name={icon} size={19} color={colors.line} style={{ marginTop: 1 }} />
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.fg }}>{title}</Text>
+        <Text style={{ fontFamily: fonts.sans, fontSize: 16, lineHeight: 24, fontWeight: '600', color: colors.fg }}>{title}</Text>
         {message ? (
-          <Text style={{ fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.fg }}>{message}</Text>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.fg }}>{message}</Text>
         ) : null}
       </View>
     </View>
@@ -500,6 +500,6 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 8,
   },
 })

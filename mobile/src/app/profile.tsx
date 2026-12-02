@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import Constants from 'expo-constants'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { Alert, Switch, Text, View } from 'react-native'
+import { Avatar } from '@/components/ProfileButton'
 import { useTheme } from '@/components/ThemeProvider'
 import { Body, Button, Card, Screen, SectionHeading } from '@/components/ui'
 import { useAuth } from '@/lib/auth'
@@ -30,21 +30,8 @@ export default function ProfileScreen() {
   return (
     <Screen title="Profile">
       <Card>
-        <View style={{ alignItems: 'center', gap: 10, paddingVertical: 8 }}>
-          <View
-            style={{
-              width: 76,
-              height: 76,
-              borderRadius: 38,
-              backgroundColor: theme.accentSoft,
-              borderWidth: 1,
-              borderColor: theme.hairline,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="person" size={36} color={theme.accent} />
-          </View>
+        <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}>
+          <Avatar size={80} />
           {signedIn ? (
             <>
               <Text style={{ fontFamily: fonts.sans, fontSize: 18, fontWeight: '600', color: theme.ink }}>
@@ -62,17 +49,26 @@ export default function ProfileScreen() {
       </Card>
 
       {signedIn ? (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
+          <SectionHeading>Account</SectionHeading>
+          <Button
+            label="Change password"
+            icon="key-outline"
+            variant="secondary"
+            onPress={() =>
+              Alert.alert('Coming soon', 'Changing your password from the app isn’t ready yet. Your password has not been changed.')
+            }
+          />
           <Button label="Log out" icon="log-out-outline" variant="secondary" onPress={confirmLogout} />
         </View>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <Button label="Log in" icon="log-in-outline" onPress={() => router.push('/login')} />
           <Button label="Sign up" icon="person-add-outline" variant="secondary" onPress={() => router.push('/signup')} />
         </View>
       )}
 
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         <SectionHeading>History</SectionHeading>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -93,7 +89,7 @@ export default function ProfileScreen() {
         <Button label="Clear history" icon="trash-outline" variant="danger" onPress={confirmClear} />
       </View>
 
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         <SectionHeading>Privacy</SectionHeading>
         <Card>
           <Body muted>History stays on this phone. Your account only holds your name and email.</Body>

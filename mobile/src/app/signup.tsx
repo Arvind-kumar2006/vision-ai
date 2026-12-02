@@ -5,19 +5,29 @@ import { AuthLayout } from '@/components/AuthLayout'
 import { Banner, Button } from '@/components/ui'
 import { isEmail, MIN_PASSWORD, useAuth } from '@/lib/auth'
 
+type Errors = { name?: string; email?: string; password?: string }
+
 export default function SignupScreen() {
   const { signUp } = useAuth()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<Errors>({})
   const [error, setError] = useState<string | null>(null)
+
+  const clear = (key: keyof Errors) => {
+    if (fieldErrors[key]) setFieldErrors((e) => ({ ...e, [key]: undefined }))
+  }
 
   const submit = async () => {
     if (busy) return
-    if (!name.trim()) return setError('Please enter your name.')
-    if (!isEmail(email)) return setError('Please enter a valid email.')
-    if (password.length < MIN_PASSWORD) return setError(`Password must be at least ${MIN_PASSWORD} characters.`)
+    const next: Errors = {}
+    if (!name.trim()) next.name = 'Please enter your name.'
+    if (!isEmail(email)) next.email = 'Please enter a valid email.'
+    if (password.length < MIN_PASSWORD) next.password = `Password must be at least ${MIN_PASSWORD} characters.`
+    setFieldErrors(next)
+    if (next.name || next.email || next.password) return
     setBusy(true)
     setError(null)
     const result = await signUp(name, email, password)
@@ -27,9 +37,8 @@ export default function SignupScreen() {
 
   return (
     <AuthLayout
-      icon="person-add-outline"
-      title="Create account"
-      subtitle="Sign up to use Pehchaan"
+      title="Create your account"
+      subtitle="It takes less than a minute"
       footerText="Already have an account?"
       footerLink="Log in"
       onFooterPress={() => router.replace('/login')}
@@ -38,7 +47,8 @@ export default function SignupScreen() {
       <AuthField
         label="Name"
         value={name}
-        onChangeText={setName}
+        onChangeText={(v) => { setName(v); clear('name') }}
+        error={fieldErrors.name}
         placeholder="Your name"
         autoCapitalize="words"
         autoComplete="name"
@@ -47,7 +57,8 @@ export default function SignupScreen() {
       <AuthField
         label="Email"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(v) => { setEmail(v); clear('email') }}
+        error={fieldErrors.email}
         placeholder="you@example.com"
         keyboardType="email-address"
         autoCapitalize="none"
@@ -57,7 +68,8 @@ export default function SignupScreen() {
       <AuthField
         label="Password"
         value={password}
-        onChangeText={setPassword}
+        onChangeText={(v) => { setPassword(v); clear('password') }}
+        error={fieldErrors.password}
         placeholder="Choose a password"
         hint={`At least ${MIN_PASSWORD} characters`}
         secureTextEntry
@@ -67,7 +79,7 @@ export default function SignupScreen() {
         returnKeyType="go"
         onSubmitEditing={submit}
       />
-      <Button label="Sign up" icon="person-add-outline" loading={busy} disabled={busy} onPress={submit} />
+      <Button label="Create account" variant="primary" loading={busy} disabled={busy} onPress={submit} />
     </AuthLayout>
   )
 }

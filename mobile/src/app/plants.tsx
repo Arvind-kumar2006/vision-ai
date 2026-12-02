@@ -21,7 +21,8 @@ import {
 } from '@/components/ui'
 import { usePlantUses } from '@/hooks/usePlantUses'
 import { addHistory } from '@/lib/history'
-import { Photo } from '@/lib/photos'
+import { Photo, photoFromParams } from '@/lib/photos'
+import { useLocalSearchParams } from 'expo-router'
 import { LANGS, strings } from '@/lib/plantStrings'
 import { fonts } from '@/lib/theme'
 import { PlantCandidate, PlantResult } from '@/types/api'
@@ -42,7 +43,8 @@ const ORGANS: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap 
 
 export default function PlantsScreen() {
   const { theme } = useTheme()
-  const [photos, setPhotos] = useState<Photo[]>([])
+  const params = useLocalSearchParams<{ photo?: string; uri?: string; width?: string; height?: string }>()
+  const [photos, setPhotos] = useState<Photo[]>(() => { const p = photoFromParams(params); return p ? [p] : [] })
   const [organ, setOrgan] = useState('auto')
   const [lang, setLang] = useState('en')
   const [loading, setLoading] = useState(false)
@@ -92,6 +94,22 @@ export default function PlantsScreen() {
       subtitle="Find out what a plant is and how it’s used in traditional medicine."
       titleIcon="leaf"
     >
+      {!result && !loading ? <QuickTipBanner tip="Include a clear leaf and, if there is one, a flower." /> : null}
+
+      {!result && !loading ? (
+        <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18 }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: theme.ink }}>
+              What you’ll get
+            </Text>
+            <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink2 }}>
+              The plant’s name, how sure the match is, and its medicinal uses.
+            </Text>
+          </View>
+          <MortarIllustration />
+        </Card>
+      ) : null}
+
       <Card>
         <View style={{ gap: 4 }}>
           <Text style={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: theme.ink }}>
@@ -167,22 +185,6 @@ export default function PlantsScreen() {
         />
 
       </Card>
-
-      {!result && !loading ? <QuickTipBanner tip="Include a clear leaf and, if there is one, a flower." /> : null}
-
-      {!result && !loading ? (
-        <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18 }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: theme.ink }}>
-              What you’ll get
-            </Text>
-            <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink2 }}>
-              The plant’s name, how sure the match is, and its medicinal uses.
-            </Text>
-          </View>
-          <MortarIllustration />
-        </Card>
-      ) : null}
 
       {loading ? <LoadingResult steps={PLANT_STEPS} title="Identifying the plant…" /> : null}
       {error ? <ResultError message={error} onRetry={identify} /> : null}

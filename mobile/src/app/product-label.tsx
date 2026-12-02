@@ -17,7 +17,8 @@ import { ActionButton, Banner, Card, Screen } from '@/components/ui'
 import { useTheme } from '@/components/ThemeProvider'
 import { fonts } from '@/lib/theme'
 import { addHistory, updateHistoryResult } from '@/lib/history'
-import { Photo } from '@/lib/photos'
+import { Photo, photoFromParams } from '@/lib/photos'
+import { useLocalSearchParams } from 'expo-router'
 import { AiScore, ProductLabelResult } from '@/types/api'
 
 const LABEL_STEPS = [
@@ -29,7 +30,8 @@ const LABEL_STEPS = [
 
 export default function ProductLabelScreen() {
   const { theme } = useTheme()
-  const [photo, setPhoto] = useState<Photo | null>(null)
+  const params = useLocalSearchParams<{ photo?: string; uri?: string; width?: string; height?: string }>()
+  const [photo, setPhoto] = useState<Photo | null>(() => photoFromParams(params))
   const [productName, setProductName] = useState('')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<ProductLabelResult | null>(null)
@@ -134,6 +136,37 @@ export default function ProductLabelScreen() {
       title="Product Label"
       subtitle="Photograph a food pack to see its health score, allergens and what’s inside."
     >
+      {!ok && !loading ? (
+        <>
+          <View
+            style={{
+              backgroundColor: theme.raised,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: theme.hairline,
+              padding: 14,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <Ionicons name="bulb-outline" size={20} color={theme.ink3} />
+            <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 13, color: theme.ink2, lineHeight: 19 }}>
+              Best results: the nutrition table and ingredient list, flat and in focus.
+            </Text>
+            <MiniNutritionLabel />
+          </View>
+          <HowItWorks
+            steps={[
+              { number: 1, icon: 'camera-outline', title: 'Photograph the label' },
+              { number: 2, icon: 'scan-outline', title: 'We read the values and ingredients' },
+              { number: 3, icon: 'document-text-outline', title: 'See the score, allergens and flags' },
+            ]}
+          />
+          <SafetyBanner />
+        </>
+      ) : null}
+
       <Card>
         <PhotoField
           photo={photo}
@@ -186,37 +219,6 @@ export default function ProductLabelScreen() {
         ) : null}
 
       </Card>
-
-      {!ok && !loading ? (
-        <>
-          <View
-            style={{
-              backgroundColor: theme.raised,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: theme.hairline,
-              padding: 14,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 12,
-            }}
-          >
-            <Ionicons name="bulb-outline" size={20} color={theme.ink3} />
-            <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 13, color: theme.ink2, lineHeight: 19 }}>
-              Best results: the nutrition table and ingredient list, flat and in focus.
-            </Text>
-            <MiniNutritionLabel />
-          </View>
-          <HowItWorks
-            steps={[
-              { number: 1, icon: 'camera-outline', title: 'Photograph the label' },
-              { number: 2, icon: 'scan-outline', title: 'We read the values and ingredients' },
-              { number: 3, icon: 'document-text-outline', title: 'See the score, allergens and flags' },
-            ]}
-          />
-          <SafetyBanner />
-        </>
-      ) : null}
 
       {loading ? <LoadingResult steps={LABEL_STEPS} title="Reading the label…" /> : null}
       {error ? <ResultError message={error} onRetry={check} /> : null}

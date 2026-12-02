@@ -12,7 +12,8 @@ import { useTheme } from '@/components/ThemeProvider'
 import { CAPTION_MODELS, HEATMAP_LABEL, modelName } from '@/lib/captionModels'
 import { capitalize } from '@/lib/format'
 import { addHistory } from '@/lib/history'
-import { Photo } from '@/lib/photos'
+import { Photo, photoFromParams } from '@/lib/photos'
+import { useLocalSearchParams } from 'expo-router'
 import { fonts } from '@/lib/theme'
 import { CaptionResponse } from '@/types/api'
 
@@ -36,7 +37,8 @@ const MODEL_CONFIGS: Record<string, { subtitle: string; recommended?: boolean }>
 
 export default function CaptionScreen() {
   const { theme } = useTheme()
-  const [photo, setPhoto] = useState<Photo | null>(null)
+  const params = useLocalSearchParams<{ photo?: string; uri?: string; width?: string; height?: string }>()
+  const [photo, setPhoto] = useState<Photo | null>(() => photoFromParams(params))
   const [model, setModel] = useState('blip')
   const [availability, setAvailability] = useState<Record<string, string>>({})
   const [result, setResult] = useState<CaptionResponse | null>(null)
@@ -100,6 +102,10 @@ export default function CaptionScreen() {
       title="Caption"
       subtitle="Get a one-line description of any photo."
     >
+      {!result && !loading ? (
+        <QuickTipBanner tip="Use clear photos for more accurate and detailed captions." />
+      ) : null}
+
       <Card>
         <AttentionImage
           photo={photo}
@@ -134,7 +140,8 @@ export default function CaptionScreen() {
 
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {CAPTION_MODELS.map((item) => {
-              const unavailable = availability[item.id] && availability[item.id] !== 'ready'
+              // "not_loaded" just means the server loads this model on first use, so it stays selectable.
+              const unavailable = availability[item.id] === 'unavailable'
               const selected = item.id === model
               const config = MODEL_CONFIGS[item.id]
               return (
@@ -282,8 +289,6 @@ export default function CaptionScreen() {
         </>
       ) : null}
 
-      {/* Quick Tip Banner */}
-      <QuickTipBanner tip="Use clear photos for more accurate and detailed captions." />
     </Screen>
   )
 }

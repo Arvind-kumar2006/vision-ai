@@ -11,12 +11,11 @@ type TabButtonProps = {
   accessibilityState?: { selected?: boolean }
 }
 
-/** The middle Scan button: a raised teal circle that sits above the bar. */
-const SCAN = '#0f766e'
-
+/** The middle Scan button: a raised brand-blue circle that sits above the bar. */
 function ScanButton({ onPress, accessibilityState }: TabButtonProps) {
   const { theme } = useTheme()
   const focused = accessibilityState?.selected
+  const SCAN = theme.accent
   return (
     <Pressable
       accessibilityRole="button"
@@ -46,7 +45,7 @@ function ScanButton({ onPress, accessibilityState }: TabButtonProps) {
               transform: [{ scale: pressed ? 0.94 : 1 }],
             }}
           >
-            <Ionicons name="scan" size={28} color="#ffffff" />
+            <Ionicons name="camera" size={28} color={theme.onAccent} />
           </View>
           <Text
             style={{
@@ -75,7 +74,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: theme.ink3,
-        tabBarLabelStyle: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontFamily: fonts.sans, fontSize: 12, fontWeight: '600' },
         tabBarStyle: {
           backgroundColor: theme.card,
           borderTopColor: theme.hairline,
@@ -99,6 +98,8 @@ export default function TabLayout() {
         name="camera"
         options={{
           title: 'Scan',
+          // The camera page is dark and full-screen; it has its own close button.
+          tabBarStyle: { display: 'none' },
           tabBarButton: ({ onPress, accessibilityState }) => (
             <ScanButton onPress={onPress} accessibilityState={accessibilityState} />
           ),
