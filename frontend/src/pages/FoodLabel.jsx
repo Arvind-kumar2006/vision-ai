@@ -79,7 +79,7 @@ function NovaBadge({ nova }) {
 
 function Result({ result }) {
   const ns = result.nutriscore || {}
-  const v = verdict(ns, result.nutrition_per_100)
+  const v = verdict(ns, result.nutrition_per_100, result.nutrition_basis)
   const nova = novaVerdict({ nova_group: result.nova_group, ...(result.nova || {}) })
   const allergenUnknown = !(result.allergens?.contains?.length || result.allergens?.may_contain?.length) && result.allergens?.status !== 'none_detected'
   const photoNotes = (result.photo_notes ?? []).filter((n) => !(allergenUnknown && NO_INGREDIENTS.test(n)))

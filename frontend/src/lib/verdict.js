@@ -42,22 +42,24 @@ function amount(b, per100) {
   return b.value == null ? null : `${num(b.value)} ${b.unit}`
 }
 
-export function verdict(nutriscore, per100) {
+// Energy mostly comes from sugar and fat, so on equal points the nutrient is the clearer reason.
+const byPoints = (a, b) => b.points - a.points || (a.component === 'energy') - (b.component === 'energy')
+
+export function verdict(nutriscore, per100, basis) {
   const ns = nutriscore || {}
   if (!ns.grade) return null
   const breakdown = ns.breakdown ?? []
-  const bad = breakdown.filter((b) => b.kind === 'negative' && b.points > 0).sort((a, b) => b.points - a.points)
-  const good = breakdown.filter((b) => b.kind === 'positive' && b.points > 0).sort((a, b) => b.points - a.points)
-  const lead = ns.grade <= 'B' ? good : bad
-  const main = lead[0] ? NAMES[lead[0].component] : null
+  const bad = breakdown.filter((b) => b.kind === 'negative' && b.points > 0).sort(byPoints)
+  const good = breakdown.filter((b) => b.kind === 'positive' && b.points > 0).sort(byPoints)
+  const top = (ns.grade <= 'B' ? good : bad)[0]
+  const main = top ? NAMES[top.component] : null
   const title = `${ns.grade}: ${GRADE_WORDS[ns.grade]}${main && ns.grade > 'B' ? `, mainly ${main}` : ''}`
-  const parts = lead.slice(0, 2).map((b) => {
-    const a = amount(b, per100)
-    return a ? `${NAMES[b.component]} (${a} per 100 g)` : NAMES[b.component]
-  })
-  const reason = parts.length
-    ? `${ns.grade <= 'B' ? 'Helped by' : 'Mainly because of'} ${parts.join(' and ')}`
-    : null
+  let reason = null
+  if (top) {
+    const a = amount(top, per100)
+    const what = a ? `${main} (${a} ${basis?.startsWith('per 100') ? basis : 'per 100 g'})` : main
+    reason = `${ns.grade <= 'B' ? 'Helped by' : 'Mainly because of'} ${what}`
+  }
   return { grade: ns.grade, title, reason }
 }
 

@@ -56,7 +56,7 @@ function ExampleResult() {
         <NutriScoreStrip grade="D" />
         <div>
           <p className="text-xl font-medium">D: less healthy, mainly sugar</p>
-          <p className="mt-1 text-sm text-ink-2">Mainly because of sugar (37 g per 100 g) and energy (393 kcal per 100 g)</p>
+          <p className="mt-1 text-sm text-ink-2">Mainly because of sugar (37 g per 100 g)</p>
         </div>
       </div>
       <table className="mt-5 w-full border-collapse text-sm">

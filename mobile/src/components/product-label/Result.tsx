@@ -54,7 +54,7 @@ export function LabelHeader({
 }) {
   const { theme } = useTheme()
   const grade = result.nutriscore?.grade?.trim().toLowerCase() || null
-  const v = verdict(result.nutriscore, result.nutrition_per_100 ?? {})
+  const v = verdict(result.nutriscore, result.nutrition_per_100 ?? {}, result.nutrition_basis)
   const nova = novaVerdict(result.nova_group ?? null)
   const allergen = allergenLine(result.allergens)
   const flags = topFlags(result)

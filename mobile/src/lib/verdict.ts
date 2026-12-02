@@ -40,22 +40,26 @@ function amount(item: Breakdown, per100: Record<string, number> = {}): string | 
   return item.value == null ? null : `${num(item.value)} ${item.unit ?? ''}`.trim()
 }
 
-/** Plain-language verdict from the Nutri-Score result, matching the web app. */
-export function verdict(score?: NutriScoreOut, per100: Record<string, number> = {}) {
+// Energy mostly comes from sugar and fat, so on equal points the nutrient is the clearer reason.
+const byPoints = (a: Breakdown, b: Breakdown) =>
+  (b.points ?? 0) - (a.points ?? 0) || Number(a.component === 'energy') - Number(b.component === 'energy')
+
+/** Plain-language verdict from the Nutri-Score result, matching the web app. Shows only the main reason. */
+export function verdict(score?: NutriScoreOut, per100: Record<string, number> = {}, basis?: string | null) {
   const grade = score?.grade?.trim().toUpperCase()
   if (!grade) return null
   const breakdown = (score?.breakdown ?? []) as Breakdown[]
-  const negative = breakdown.filter((b) => b.kind === 'negative' && (b.points ?? 0) > 0).sort((a, b) => (b.points ?? 0) - (a.points ?? 0))
-  const positive = breakdown.filter((b) => b.kind === 'positive' && (b.points ?? 0) > 0).sort((a, b) => (b.points ?? 0) - (a.points ?? 0))
-  const lead = grade <= 'B' ? positive : negative
-  const main = lead[0]?.component ? NAMES[lead[0].component] ?? lead[0].component : null
+  const negative = breakdown.filter((b) => b.kind === 'negative' && (b.points ?? 0) > 0).sort(byPoints)
+  const positive = breakdown.filter((b) => b.kind === 'positive' && (b.points ?? 0) > 0).sort(byPoints)
+  const top = (grade <= 'B' ? positive : negative)[0]
+  const main = top?.component ? NAMES[top.component] ?? top.component : null
   const title = `${grade}: ${GRADE_WORDS[grade] ?? 'middle of the range'}${main && grade > 'B' ? `, mainly ${main}` : ''}`
-  const parts = lead.slice(0, 2).map((item) => {
-    const name = item.component ? NAMES[item.component] ?? item.component : 'this'
-    const a = amount(item, per100)
-    return a ? `${name} (${a} per 100 g)` : name
-  })
-  const reason = parts.length ? `${grade <= 'B' ? 'Helped by' : 'Mainly because of'} ${parts.join(' and ')}` : null
+  let reason: string | null = null
+  if (top) {
+    const a = amount(top, per100)
+    const what = a ? `${main ?? 'this'} (${a} ${basis?.startsWith('per 100') ? basis : 'per 100 g'})` : main ?? 'this'
+    reason = `${grade <= 'B' ? 'Helped by' : 'Mainly because of'} ${what}`
+  }
   return { grade, title, reason }
 }
 
