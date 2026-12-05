@@ -82,9 +82,44 @@ function refreshTokens(): Promise<string | null> {
   return refreshing
 }
 
+/** Seconds since 1970 when this JWT expires, or null if it cannot be read. */
+function tokenExpiry(token: string): number | null {
+  try {
+    const part = token.split('.')[1]
+    if (!part) return null
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
+    const exp = JSON.parse(atob(padded))?.exp
+    return typeof exp === 'number' ? exp : null
+  } catch {
+    return null
+  }
+}
+
+const REFRESH_EARLY_S = 60
+
 /**
- * auth: leave it out to send the saved login (refreshed once on a 401), or pass a token / null
- * to send exactly that (used by the account calls themselves).
+ * The saved access token, swapped for a new one first if it has expired (or is about to).
+ * The backend lets guests use features when AUTH_REQUIRED is off, so an expired token never
+ * gets a 401 there: without this check the login would quietly go stale.
+ * A refresh that fails for a network/server reason keeps the old token; the 401 path decides.
+ */
+async function savedAccessToken(): Promise<string | undefined> {
+  const session = await getSession()
+  if (!session) return undefined
+  const exp = tokenExpiry(session.access)
+  if (exp !== null && exp - Date.now() / 1000 > REFRESH_EARLY_S) return session.access
+  try {
+    const fresh = await refreshTokens()
+    return fresh ?? undefined // null: the login really ended and has been cleared
+  } catch {
+    return session.access
+  }
+}
+
+/**
+ * auth: leave it out to send the saved login (refreshed when expired, and once more on a 401),
+ * or pass a token / null to send exactly that (used by login, signup and logout).
  */
 async function request<T>(
   path: string,
@@ -101,7 +136,7 @@ async function request<T>(
   }
   try {
     const useSaved = auth === undefined
-    const token = useSaved ? (await getSession())?.access : auth
+    const token = useSaved ? await savedAccessToken() : auth
     let response = await send(token)
     if (response.status === 401 && token && useSaved) {
       // The access token lasts 15 minutes: get a new one and try once more.
@@ -204,6 +239,33 @@ export function authLogout(refreshToken: string): Promise<{ ok: boolean }> {
   return authPost<{ ok: boolean }>('logout', { refresh_token: refreshToken })
 }
 
-export function authMe(accessToken: string): Promise<AuthUser> {
-  return request<AuthUser>('/auth/me', undefined, 30_000, accessToken)
+/** Uses the saved login, so an expired access token is refreshed instead of ending the session. */
+export function authMe(): Promise<AuthUser> {
+  return request<AuthUser>('/auth/me', undefined, 30_000)
+}
+
+/** One scan as the server keeps it. Times are milliseconds since 1970. Photos are not sent. */
+export type SyncedScan = {
+  client_id: string
+  feature: string
+  title: string
+  subtitle: string | null
+  search_text: string
+  result_json: string | null
+  version: number
+  created_at: number
+  updated_at: number
+  deleted: boolean
+}
+
+/** Sends this phone's changed scans and gets what changed on other phones since `cursor`. */
+export function historySync(body: {
+  cursor: string | null
+  changes: SyncedScan[]
+}): Promise<{ items: SyncedScan[]; cursor: string; more: boolean }> {
+  return request(
+    '/history/sync',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    30_000,
+  )
 }

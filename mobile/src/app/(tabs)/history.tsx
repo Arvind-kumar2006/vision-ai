@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { router, useFocusEffect } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { HistoryRow } from '@/components/HistoryRow'
 import { ProfileButton } from '@/components/ProfileButton'
 import { useTheme } from '@/components/ThemeProvider'
 import { Button, EmptyState, Screen } from '@/components/ui'
-import { clearHistory, deleteHistory, listHistory, type Feature, type HistoryItem } from '@/lib/history'
+import { clearHistory, deleteHistory, listHistory, onHistoryChange, syncHistory, type Feature, type HistoryItem } from '@/lib/history'
 import { fonts } from '@/lib/theme'
 
 const FILTERS: { label: string; feature?: Feature }[] = [
@@ -29,10 +29,17 @@ export default function HistoryScreen() {
     setHasAny(listHistory({ limit: 1 }).length > 0)
   }, [feature, query])
 
-  useFocusEffect(reload)
+  useFocusEffect(
+    useCallback(() => {
+      reload()
+      void syncHistory()
+    }, [reload]),
+  )
+  // Scans from your other phones arrive in the background.
+  useEffect(() => onHistoryChange(reload), [reload])
 
   const confirmClear = () =>
-    Alert.alert('Clear history?', 'All saved scans and photos will be removed from this phone.', [
+    Alert.alert('Clear history?', 'Your scans will be removed from your account on every phone, and photos from this phone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Clear',
@@ -45,7 +52,7 @@ export default function HistoryScreen() {
     ])
 
   return (
-    <Screen title="History" subtitle="Saved only on this phone" showBack={false} headerRight={<ProfileButton />}>
+    <Screen title="History" subtitle="Saved to your account" showBack={false} headerRight={<ProfileButton />}>
       {!hasAny ? (
         <View style={{ gap: 16 }}>
           <EmptyState icon="time-outline" title="No scans yet" text="Scan a photo and your results will show up here." />

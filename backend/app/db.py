@@ -1,17 +1,25 @@
-"""MongoDB storage for accounts: the ``users`` and ``refresh_tokens`` collections.
+"""MongoDB storage for accounts and scan history: ``users``, ``refresh_tokens`` and ``scans``.
 
-Both collections get a ``$jsonSchema`` validator (MongoDB rejects documents that do not match it)
+Every collection gets a ``$jsonSchema`` validator (MongoDB rejects documents that do not match it)
 and their indexes the first time the store is used. If MongoDB is down at startup the API still
 starts; the account routes answer 503 until it is reachable again.
 
 users           {_id, name, email (unique, lower case), password_hash (bcrypt), created_at}
 refresh_tokens  {_id, token_hash (sha256, unique), user_id, created_at, expires_at (TTL), revoked_at}
+scans           {_id, user_id, client_id, feature, title, subtitle, search_text, result_json, version,
+                 created_at, updated_at, server_at, deleted, deleted_at (TTL)}
 Refresh tokens themselves are never stored, only their sha256.
+
+Scans are the app's history, synced across a user's phones (POST /api/history/sync). The phone
+makes the id (client_id) and the times; the newest updated_at wins. A deleted scan stays as an
+empty "tombstone" for SCAN_TOMBSTONE_DAYS so other phones learn about the delete, then MongoDB
+removes it. server_at is when the server last wrote the scan: phones pull everything after it.
+Photos are not stored.
 """
 import asyncio
 import logging
-from datetime import datetime, timezone
-from typing import Optional, Tuple
+from datetime import datetime, timedelta, timezone
+from typing import Iterable, List, Optional, Tuple
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -52,6 +60,35 @@ REFRESH_TOKEN_SCHEMA = {
     },
 }
 
+SCAN_TITLE_MAX = 300
+SCAN_SUBTITLE_MAX = 500
+SCAN_SEARCH_MAX = 4000
+SCAN_RESULT_MAX = 250_000  # characters of result JSON; the phone sends null for bigger results
+SCAN_TOMBSTONE_DAYS = 90
+
+SCAN_SCHEMA = {
+    "bsonType": "object",
+    "required": ["user_id", "client_id", "feature", "title", "subtitle", "search_text", "result_json",
+                 "version", "created_at", "updated_at", "server_at", "deleted", "deleted_at"],
+    "additionalProperties": False,
+    "properties": {
+        "_id": {"bsonType": "objectId"},
+        "user_id": {"bsonType": "objectId"},
+        "client_id": {"bsonType": "string", "minLength": 1, "maxLength": 64},
+        "feature": {"bsonType": "string", "minLength": 1, "maxLength": 32},
+        "title": {"bsonType": "string", "maxLength": SCAN_TITLE_MAX},
+        "subtitle": {"bsonType": ["string", "null"], "maxLength": SCAN_SUBTITLE_MAX},
+        "search_text": {"bsonType": "string", "maxLength": SCAN_SEARCH_MAX},
+        "result_json": {"bsonType": ["string", "null"], "maxLength": SCAN_RESULT_MAX},
+        "version": {"bsonType": ["int", "long"]},
+        "created_at": {"bsonType": "date"},
+        "updated_at": {"bsonType": "date"},
+        "server_at": {"bsonType": "date"},
+        "deleted": {"bsonType": "bool"},
+        "deleted_at": {"bsonType": ["date", "null"]},
+    },
+}
+
 
 def now_utc() -> datetime:
     return datetime.now(timezone.utc)
@@ -76,14 +113,37 @@ def _user(doc: Optional[dict]) -> Optional[dict]:
     }
 
 
+def _scan(doc: dict) -> dict:
+    return {
+        "id": str(doc["_id"]),
+        "client_id": doc["client_id"],
+        "feature": doc["feature"],
+        "title": doc["title"],
+        "subtitle": doc["subtitle"],
+        "search_text": doc["search_text"],
+        "result_json": doc["result_json"],
+        "version": doc["version"],
+        "created_at": doc["created_at"],
+        "updated_at": doc["updated_at"],
+        "server_at": doc["server_at"],
+        "deleted": doc["deleted"],
+    }
+
+
+def _tombstone(now: datetime) -> dict:
+    """The fields a deleted scan keeps: no content, only the delete."""
+    return {"title": "", "subtitle": None, "search_text": "", "result_json": None, "deleted": True, "deleted_at": now}
+
+
 class MongoStore:
-    """Users and refresh tokens. Every method may raise ``PyMongoError`` when MongoDB is unreachable."""
+    """Users, refresh tokens and scans. Every method may raise ``PyMongoError`` when MongoDB is unreachable."""
 
     def __init__(self, uri: str, db_name: str):
         self.client = AsyncMongoClient(uri, serverSelectionTimeoutMS=5000, tz_aware=True, appname="pehchaan-backend")
         self.db = self.client[db_name]
         self.users = self.db["users"]
         self.tokens = self.db["refresh_tokens"]
+        self.scans = self.db["scans"]
         self._ready = False
         self._lock = asyncio.Lock()
 
@@ -95,7 +155,7 @@ class MongoStore:
             if self._ready:
                 return
             existing = set(await self.db.list_collection_names())
-            for name, schema in (("users", USER_SCHEMA), ("refresh_tokens", REFRESH_TOKEN_SCHEMA)):
+            for name, schema in (("users", USER_SCHEMA), ("refresh_tokens", REFRESH_TOKEN_SCHEMA), ("scans", SCAN_SCHEMA)):
                 validator = {"$jsonSchema": schema}
                 if name not in existing:
                     await self.db.create_collection(name, validator=validator, validationLevel="strict")
@@ -109,6 +169,15 @@ class MongoStore:
             await self.tokens.create_index([("user_id", ASCENDING)], name="user_id")
             # MongoDB deletes each refresh token once it has expired.
             await self.tokens.create_index([("expires_at", ASCENDING)], expireAfterSeconds=0, name="expires_ttl")
+            await self.scans.create_index([("user_id", ASCENDING), ("client_id", ASCENDING)], unique=True,
+                                          name="user_client_unique")
+            await self.scans.create_index([("user_id", ASCENDING), ("server_at", ASCENDING), ("_id", ASCENDING)],
+                                          name="user_server_at")
+            await self.scans.create_index([("user_id", ASCENDING), ("deleted", ASCENDING), ("created_at", ASCENDING)],
+                                          name="user_live_created")
+            # MongoDB removes a deleted scan's tombstone after SCAN_TOMBSTONE_DAYS (live scans have deleted_at null).
+            await self.scans.create_index([("deleted_at", ASCENDING)], expireAfterSeconds=SCAN_TOMBSTONE_DAYS * 86400,
+                                          name="deleted_ttl")
             self._ready = True
             log.info("MongoDB ready (database %s)", self.db.name)
 
@@ -176,6 +245,56 @@ class MongoStore:
             return
         await self.ensure()
         await self.tokens.update_many({"user_id": oid, "revoked_at": None}, {"$set": {"revoked_at": now_utc()}})
+
+    # --- scans (history sync) ---
+    async def put_scans(self, user_id: str, changes: Iterable[dict]) -> None:
+        """Save scans sent by a phone. Each one replaces the stored copy only if it is newer (updated_at)."""
+        uid = ObjectId(user_id)
+        await self.ensure()
+        for c in changes:
+            now = now_utc()
+            fields = {
+                "feature": c["feature"], "title": c["title"], "subtitle": c["subtitle"],
+                "search_text": c["search_text"], "result_json": c["result_json"], "version": c["version"],
+                "created_at": c["created_at"], "updated_at": c["updated_at"], "server_at": now,
+                "deleted": False, "deleted_at": None,
+            }
+            if c["deleted"]:
+                fields.update(_tombstone(now))
+            try:
+                await self.scans.update_one(
+                    {"user_id": uid, "client_id": c["client_id"], "updated_at": {"$lt": c["updated_at"]}},
+                    {"$set": fields},
+                    upsert=True,
+                )
+            except DuplicateKeyError:
+                pass  # the stored copy is the same or newer: keep it
+
+    async def cap_scans(self, user_id: str, keep: int) -> None:
+        """Delete (as tombstones) all but the newest ``keep`` live scans of a user."""
+        uid = ObjectId(user_id)
+        await self.ensure()
+        cursor = self.scans.find({"user_id": uid, "deleted": False}, {"_id": 1}).sort(
+            [("created_at", -1), ("_id", -1)]).skip(keep)
+        extra = [doc["_id"] async for doc in cursor]
+        if extra:
+            now = now_utc()
+            await self.scans.update_many(
+                {"_id": {"$in": extra}, "deleted": False},
+                {"$set": {**_tombstone(now), "updated_at": now, "server_at": now}},
+            )
+
+    async def scans_after(self, user_id: str, after: Optional[Tuple[datetime, str]], limit: int) -> List[dict]:
+        """A user's scans written after ``after`` (server_at, id), oldest first."""
+        uid = ObjectId(user_id)
+        await self.ensure()
+        query: dict = {"user_id": uid}
+        if after is not None:
+            at, last_id = after
+            oid = _oid(last_id) or ObjectId("0" * 24)
+            query["$or"] = [{"server_at": {"$gt": at}}, {"server_at": at, "_id": {"$gt": oid}}]
+        cursor = self.scans.find(query).sort([("server_at", 1), ("_id", 1)]).limit(limit)
+        return [_scan(doc) async for doc in cursor]
 
 
 async def open_store() -> Optional[MongoStore]:

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { router, useFocusEffect } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { FeatureGrid } from '@/components/FeatureGrid'
 import { HistoryRow } from '@/components/HistoryRow'
@@ -8,7 +8,7 @@ import { ProfileButton } from '@/components/ProfileButton'
 import { useTheme } from '@/components/ThemeProvider'
 import { Screen } from '@/components/ui'
 import { useAuth } from '@/lib/auth'
-import { FEATURES, listHistory, type HistoryItem } from '@/lib/history'
+import { FEATURES, listHistory, onHistoryChange, type HistoryItem } from '@/lib/history'
 import { fonts } from '@/lib/theme'
 
 export default function HomeScreen() {
@@ -17,11 +17,9 @@ export default function HomeScreen() {
   const [recent, setRecent] = useState<HistoryItem[]>([])
   const firstName = (name ?? '').trim().split(/\s+/)[0]
 
-  useFocusEffect(
-    useCallback(() => {
-      setRecent(listHistory({ limit: 3 }))
-    }, []),
-  )
+  const reload = useCallback(() => setRecent(listHistory({ limit: 3 })), [])
+  useFocusEffect(reload)
+  useEffect(() => onHistoryChange(reload), [reload])
 
   return (
     <Screen

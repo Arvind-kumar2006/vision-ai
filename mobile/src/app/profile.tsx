@@ -16,13 +16,13 @@ export default function ProfileScreen() {
   const [savePrescriptions, setSavePrescriptions] = useState(() => getSettings().savePrescriptions)
 
   const confirmClear = () =>
-    Alert.alert('Clear history?', 'All saved scans and photos will be removed from this phone.', [
+    Alert.alert('Clear history?', 'Your scans will be removed from your account on every phone, and photos from this phone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Clear', style: 'destructive', onPress: () => clearHistory() },
     ])
 
   const confirmLogout = () =>
-    Alert.alert('Log out?', 'Your history stays on this phone.', [
+    Alert.alert('Log out?', 'Your history stays saved in your account.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Log out', style: 'destructive', onPress: () => void signOut() },
     ])
@@ -92,7 +92,7 @@ export default function ProfileScreen() {
       <View style={{ gap: 12 }}>
         <SectionHeading>Privacy</SectionHeading>
         <Card>
-          <Body muted>History stays on this phone. Your account only holds your name and email.</Body>
+          <Body muted>Your account holds your name, email and scan history, so your scans show on any phone you log in on. Photos stay on the phone that took them.</Body>
         </Card>
       </View>
 

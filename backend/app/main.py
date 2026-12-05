@@ -10,7 +10,7 @@ from .auth import current_user
 from .config import settings
 from .db import open_store
 from .routes import auth as auth_routes
-from .routes import caption, health, plant, prescription, product_label
+from .routes import caption, health, history, plant, prescription, product_label
 from .services.caption_service import CaptionService
 from .services.plant_service import PlantService
 from .services.prescription_service import PrescriptionService
@@ -49,6 +49,7 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(health.root_router)  # GET /health alias
 app.include_router(auth_routes.router)  # /api/auth: signup, login, refresh, logout, me
+app.include_router(history.router)  # /api/history/sync: needs a login (require_user)
 # Protected routes: every feature checks the access token (app/auth.py); /api/health and /api/auth stay open.
 signed_in = [Depends(current_user)]
 app.include_router(caption.router, dependencies=signed_in)

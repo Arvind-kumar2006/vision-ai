@@ -6,6 +6,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { authLogin, authLogout, authMe, authSignup, type AuthUser } from '@/api/client'
+import { resumeHistorySync, startHistorySync, stopHistorySync, syncHistory } from '@/lib/history'
 import { clearSession, getSession, onSessionChange, setSession } from '@/lib/session'
 
 const PROFILE_KEY = 'pehchaan.profile'
@@ -45,7 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const p = { name: u.name, email: u.email }
       setProfile(p)
       AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(p)).catch(() => {})
+      if (u.id) startHistorySync(u.id)
     } else {
+      stopHistorySync()
       setProfile(null)
       AsyncStorage.removeItem(PROFILE_KEY).catch(() => {})
     }
@@ -69,17 +72,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setLoading(false)
       if (!session) return
+      // Sync with the account that last logged in here, even before the server answers.
+      resumeHistorySync()
       try {
-        const me = await authMe(session.access)
+        // authMe refreshes an expired access token first. Only a refused refresh token ends the
+        // login (request() clears it, and onSessionChange below resets the state); a network or
+        // server problem keeps the user logged in with the cached profile.
+        const me = await authMe()
         if (alive) remember(me)
-      } catch (err) {
-        const message = err instanceof Error ? err.message.toLowerCase() : ''
-        // An expired or revoked login ends here; a network problem keeps the user logged in.
-        if (message.includes('session has ended') || message.includes('log in')) await clearSession()
+      } catch {
+        // Nothing to do here: see above.
       }
     })()
     const stop = onSessionChange((s) => {
       if (!s) {
+        stopHistorySync()
         setUser(null)
         setProfile(null)
         AsyncStorage.removeItem(PROFILE_KEY).catch(() => {})
@@ -122,6 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const s = await getSession()
     if (s) {
+      // Send scans not yet saved to the account, but don't keep the user waiting long.
+      await Promise.race([syncHistory(), new Promise((resolve) => setTimeout(resolve, 5000))])
       try {
         await authLogout(s.refresh)
       } catch {

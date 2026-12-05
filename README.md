@@ -27,6 +27,10 @@ FastAPI backend with four features:
 - **Food label checker:** photo → the same preprocessing and OCR → regex parser (AI only for values the parser missed) → allergen rules and Nutri-Score 2023, plus a guarded explanation.
 - **Plant identification:** 1–5 photos → PlantNet API → candidates plus a small local medicinal guide; medicinal uses are written by the text AI from the **name only** (never the photo), in English, Hindi or Kannada.
 
+## 📱 Android app
+
+Download the Pehchaan APK: [Google Drive](https://drive.google.com/file/d/1o_luxV87gGWeqKixqdi8wJm64N9XPBh5/view?usp=sharing)
+
 The prescription and label pipelines are described in `../project_review/ADR-005-simplified-pipelines.md` (a local, git-ignored design document).
 
 The React app lives in `../frontend/`.
