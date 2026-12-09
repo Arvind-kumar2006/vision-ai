@@ -76,7 +76,7 @@ function Header({ page, theme, onToggleTheme }) {
             aria-current={page === 'about' ? 'page' : undefined}
             className={`rounded-control px-2 py-2 text-sm ${page === 'about' ? 'text-ink' : 'text-ink-2 hover:text-ink'}`}
           >
-            About
+            How it works
           </a>
           <button
             type="button"
@@ -101,7 +101,7 @@ function Footer() {
     <footer className="mx-auto mt-8 flex w-full max-w-6xl flex-wrap gap-x-6 gap-y-1 border-t border-hairline px-4 py-5 text-xs text-ink-2 sm:px-6">
       <span>Pehchaan is a student project, not a medical device</span>
       <a href="#/about" className="text-accent underline underline-offset-4">
-        About and credits
+        How it works
       </a>
       <span>Additive names from Open Food Facts (ODbL)</span>
     </footer>
