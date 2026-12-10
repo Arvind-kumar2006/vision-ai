@@ -1,134 +1,204 @@
-import { ArrowRight, Image as ImageIcon, Leaf, Package, Pill } from 'lucide-react'
-import NutriScoreStrip from '../components/product-label/NutriScore'
-import { Card, Source } from '../components/ui'
+import { ArrowRight, Camera, Download, Image as ImageIcon, Info, Leaf, Lock, Package, Pill } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { Button, ButtonLink, Hand, PageHead } from '../components/ui'
 
-// Real outputs from this project, so the page promises nothing the tools don't do.
+const APK_URL = 'https://expo.dev/artifacts/eas/JvyrpW83mzQlpGicLWv8QQuLtiSky9k6KTxJI6FwBEA.apk'
+
 const TOOLS = [
-  {
-    href: '#/product-label',
-    icon: Package,
-    title: 'Check a food label',
-    text: 'Photograph the back of a pack. Get a health score from A to E, the allergens it contains or may contain, and the nutrition table per 100 g.',
-    example: 'D: less healthy, mainly sugar',
-    source: 'from label',
-  },
   {
     href: '#/prescription',
     icon: Pill,
     title: 'Read a prescription',
-    text: 'Photograph a prescription. Get each medicine with its dose, how often and for how long, checked against a list of Indian medicines.',
-    example: 'Dolo 650 Tablet · Paracetamol 650 mg',
-    source: 'from database',
+    text: 'Medicine names, when to take them, and an allergy check',
+    tone: 'bg-accent/45',
+  },
+  {
+    href: '#/product-label',
+    icon: Package,
+    title: 'Check a food label',
+    text: 'Is it healthy? Grade A to E, allergens and additives',
+    tone: 'bg-accent-soft',
   },
   {
     href: '#/plant',
     icon: Leaf,
     title: 'Identify a plant',
-    text: 'Photograph a plant. Get its most likely name with PlantNet’s confidence, and traditional use and safety notes for common herbs.',
-    example: 'Ocimum tenuiflorum · Tulsi / Holy basil',
-    source: 'from PlantNet',
+    text: 'Its name and traditional uses, in English, हिंदी and ಕನ್ನಡ',
+    tone: 'bg-sage',
   },
   {
     href: '#/caption',
     icon: ImageIcon,
     title: 'Caption a photo',
-    text: 'Upload any photo. Get a one-line description and see where the model looked for each word.',
-    example: 'a dog running with a tennis ball in its mouth',
-    source: 'example caption',
+    text: 'One clear sentence about any photo',
+    tone: 'bg-lav',
   },
 ]
 
-/** The one rich moment on the page: a real result, built in code (393 kcal label photo, Nutri-Score D, 15 points). */
-function ExampleResult() {
-  const rows = [
-    ['Energy', '393 kcal'],
-    ['Sugars', '37.0 g'],
-    ['Saturated fat', '0.9 g'],
-    ['Salt', '0.34 g'],
-  ]
+const STEPS = [
+  ['01', 'Pehchaan reads your photo', 'The handwriting, the nutrition table, the leaf or flower.'],
+  ['02', 'It checks against real data', 'Medicine lists, food rules and plant records. The names and numbers come from here.'],
+  ['03', 'AI explains it simply', 'It only puts the checked result into plain words. It does not make up names or values.'],
+]
+
+/** A sample result, drawn in HTML so it stays sharp and readable. */
+function PhoneSample() {
   return (
-    <Card className="p-5 shadow-float sm:p-6" aria-label="Example result for a food label">
-      <p className="mb-4 flex items-center gap-2 text-sm text-ink-2">
-        <Source>from your photo</Source>
-        Example result
-      </p>
-      <div className="grid items-center gap-4 sm:grid-cols-[auto_1fr]">
-        <NutriScoreStrip grade="D" />
-        <div>
-          <p className="text-xl font-medium">D: less healthy, mainly sugar</p>
-          <p className="mt-1 text-sm text-ink-2">Mainly because of sugar (37 g per 100 g)</p>
+    <div
+      aria-label="Example: what a prescription result looks like"
+      role="img"
+      className="float-slow mx-auto w-full max-w-[19rem] rounded-[2.25rem] border border-hairline bg-card p-3 shadow-float"
+    >
+      <div className="space-y-3 rounded-[1.6rem] bg-page p-4 text-left">
+        <div className="flex items-center justify-between">
+          <p className="font-semibold">Prescription</p>
+          <span className="rounded-full bg-raised px-2.5 py-0.5 font-mono text-[0.6875rem] uppercase tracking-wide text-ink-3">
+            Sample
+          </span>
+        </div>
+        <div className="rounded-2xl bg-accent-soft px-4 py-3 font-hand text-2xl leading-7 text-ink-2">
+          <p>Rx</p>
+          <p>Amoxicillin 500 1-1-1</p>
+          <p>Pan 40 1-0-0</p>
+        </div>
+        <div className="rounded-2xl bg-sage px-4 py-3">
+          <p className="font-semibold">Amoxicillin 500 mg</p>
+          <p className="text-sm text-ink-2">3 times a day · 5 days</p>
+          <p className="mt-1 text-xs font-medium text-sage-ink">✓ from medicine list</p>
+        </div>
+        <div className="rounded-2xl border border-danger-line bg-danger-soft px-4 py-3 text-sm">
+          <span className="font-semibold text-danger">Penicillin allergy:</span> ask the doctor first
         </div>
       </div>
-      <table className="mt-5 w-full border-collapse text-sm">
-        <caption className="sr-only">Nutrition per 100 g in the example</caption>
-        <tbody>
-          {rows.map(([k, v]) => (
-            <tr key={k}>
-              <th scope="row" className="border-t border-hairline py-2 text-left font-normal text-ink-2">
-                {k}
-              </th>
-              <td className="border-t border-hairline py-2 pr-3 text-right">{v}</td>
-              <td className="w-px border-t border-hairline py-2 text-right">
-                <Source>from label</Source>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Card>
+    </div>
   )
 }
 
 export default function Home() {
+  const toTools = () => {
+    const el = document.getElementById('tools')
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el?.querySelector('a')?.focus({ preventScroll: true })
+  }
+
   return (
-    <div className="space-y-12 sm:space-y-16">
-      <section className="grid items-center gap-8 pt-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-12 lg:pt-8">
-        <div className="space-y-5">
-          <h1 className="text-[2.25rem] leading-[1.12] font-medium tracking-[-0.02em] sm:text-3xl">
-            Plain answers from a photo of a food pack, a prescription, a plant or anything else
-          </h1>
-          <p className="max-w-xl text-lg text-ink-2">
-            Check how healthy a packaged food is, read the medicines on a prescription, identify a plant, or get a photo described. Every
-            value shows where it came from.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="#/product-label"
-              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-accent px-5 font-medium text-on-accent transition-colors duration-150 hover:bg-accent-hover"
-            >
-              Check a food label
-              <ArrowRight className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-            </a>
-            <a href="#/about" className="min-h-11 px-1 py-2.5 text-accent underline underline-offset-4">
-              How it works
-            </a>
-          </div>
+    <div className="space-y-20 sm:space-y-28">
+      {/* Hero */}
+      <section className="relative isolate pt-4 text-center sm:pt-10">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-10 -z-10 h-[28rem] overflow-hidden">
+          <div className="blob breathe left-[8%] top-10 size-72 bg-accent" />
+          <div className="blob breathe right-[6%] top-24 size-80 bg-lav [animation-delay:-3s]" />
         </div>
-        <ExampleResult />
+        <PageHead
+          eyebrow="Free · No sign-up · Works on any phone"
+          className="mx-auto max-w-3xl [&_h1]:text-[2.75rem] [&_h1]:leading-[1.05] sm:[&_h1]:text-[4rem] [&_p:last-child]:mx-auto"
+          sub="Take a photo of a prescription, a food label, a plant or anything else. Pehchaan tells you what it is, in plain words."
+        >
+          Photo lo, <Hand>pehchaano</Hand>.
+        </PageHead>
+        <div className="reveal mt-8 flex flex-wrap justify-center gap-3 [animation-delay:120ms]">
+          <Button variant="primary" onClick={toTools}>
+            <Camera className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            Choose a photo
+          </Button>
+          <ButtonLink href="#/about">How it works</ButtonLink>
+        </div>
+        <div className="mt-12 sm:mt-16">
+          <PhoneSample />
+        </div>
       </section>
 
-      <section aria-labelledby="tools-h" className="space-y-4">
-        <h2 id="tools-h" className="text-lg font-medium">
-          Four tools
-        </h2>
-        <ul className="divide-y divide-hairline overflow-hidden rounded-card border border-hairline bg-card shadow-card">
-          {TOOLS.map(({ href, icon: Icon, title, text, example, source }) => (
+      {/* Tools */}
+      <section id="tools" aria-labelledby="tools-h" className="scroll-mt-24 space-y-8">
+        <PageHead as="h2" size="section" eyebrow="Four tools" className="text-center">
+          <span id="tools-h">
+            What do you want to <Hand>know</Hand>?
+          </span>
+        </PageHead>
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {TOOLS.map(({ href, icon: Icon, title, text, tone }) => (
             <li key={href}>
-              <a href={href} className="group grid gap-3 p-5 transition-colors duration-150 hover:bg-raised sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-6 sm:p-6">
-                <Icon className="size-6 text-ink-3" strokeWidth={1.5} aria-hidden="true" />
-                <div className="space-y-1">
-                  <p className="text-lg font-medium">{title}</p>
-                  <p className="text-sm text-ink-2">{text}</p>
-                  <p className="flex flex-wrap items-center gap-2 pt-1 text-sm">
-                    <span className="font-mono text-ink">{example}</span>
-                    <Source>{source}</Source>
-                  </p>
-                </div>
-                <ArrowRight className="hidden size-5 text-ink-3 transition-colors group-hover:text-accent sm:block" strokeWidth={1.75} aria-hidden="true" />
+              <a
+                href={href}
+                className={`group flex h-full items-center gap-4 rounded-card p-5 text-ink no-underline transition-transform duration-200 ease-out hover:-translate-y-0.5 sm:p-7 ${tone}`}
+              >
+                <span className="grid size-14 shrink-0 place-items-center rounded-full bg-card shadow-sm">
+                  <Icon className="size-6" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-semibold">{title}</span>
+                  <span className="mt-0.5 block text-ink-2">{text}</span>
+                </span>
+                <ArrowRight
+                  className="size-5 shrink-0 text-ink-2 transition-transform duration-200 group-hover:translate-x-1"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </a>
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* How it works */}
+      <section aria-labelledby="how-h" className="space-y-8">
+        <PageHead as="h2" size="section" eyebrow="How it works" className="text-center">
+          <span id="how-h">
+            Read, check, then <Hand>explain</Hand>
+          </span>
+        </PageHead>
+        <ol className="grid gap-4 md:grid-cols-3">
+          {STEPS.map(([n, title, text], i) => (
+            <li
+              key={n}
+              className={`space-y-2 rounded-card p-6 sm:p-7 ${i === 1 ? 'bg-accent-soft' : 'border border-hairline bg-card'}`}
+            >
+              <p className="font-mono text-sm text-ink-3">{n}</p>
+              <p className="text-lg font-semibold">{title}</p>
+              <p className="text-ink-2">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* App + notes */}
+      <section aria-labelledby="app-h" className="space-y-4">
+        <div className="flex flex-col gap-8 rounded-[2rem] bg-dark p-7 text-on-dark sm:flex-row sm:items-center sm:justify-between sm:p-10 dark:border dark:border-hairline">
+          <div className="max-w-md space-y-3">
+            <p className="eyebrow text-on-dark/60!">Android app</p>
+            <h2 id="app-h" className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              Keep Pehchaan on your <Hand>phone</Hand>
+            </h2>
+            <p className="text-on-dark/75">
+              Download the app file (APK) and install it, or scan the code with your phone camera.
+            </p>
+            <div className="pt-2">
+              <ButtonLink variant="primary" href={APK_URL} download>
+                <Download className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                Download the APK
+              </ButtonLink>
+            </div>
+          </div>
+          <div className="self-start rounded-3xl bg-white p-4 sm:self-auto">
+            <QRCodeSVG value={APK_URL} size={136} bgColor="#ffffff" fgColor="#292524" title="QR code for the Pehchaan Android app" />
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <p className="flex gap-3 rounded-card bg-sage p-5 sm:p-6">
+            <Lock className="mt-0.5 size-5 shrink-0 text-sage-ink" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              <strong className="font-semibold">Your photo is not kept.</strong> It is processed to give you the answer,
+              then deleted.
+            </span>
+          </p>
+          <p className="flex gap-3 rounded-card bg-lav p-5 sm:p-6">
+            <Info className="mt-0.5 size-5 shrink-0 text-lav-ink" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              <strong className="font-semibold">Helps you understand, never decides.</strong> Always check medicines with
+              a doctor or pharmacist.
+            </span>
+          </p>
+        </div>
       </section>
     </div>
   )

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { identifyPlant } from '../api/client'
 import PhotoPicker from '../components/PhotoPicker'
 import PlantUses from '../components/PlantUses'
-import { Banner, Button, Card, CardBody, Disclosure, Source, Spinner } from '../components/ui'
+import { Banner, Button, Card, CardBody, Disclosure, Hand, PageHead, Source, Spinner } from '../components/ui'
 import { LANGS, saveLang, savedLang, strings } from '../lib/i18n'
 import { photoProblem } from '../lib/photos'
 
@@ -29,7 +29,7 @@ function OrganPicker({ value, onChange, disabled }) {
             <label
               key={id}
               className={`flex min-h-11 cursor-pointer items-center rounded-control border px-3 text-sm transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${
-                on ? 'border-accent bg-accent-soft font-medium' : 'border-control bg-card hover:bg-raised'
+                on ? 'border-link bg-accent-soft font-medium' : 'border-control bg-card hover:bg-raised'
               } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
             >
               <input type="radio" name="plant-organ" value={id} checked={on} onChange={() => onChange(id)} className="sr-only" />
@@ -245,11 +245,10 @@ export default function Plant() {
   const ok = result?.status === 'ok'
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-xl font-medium">Identify a plant</h1>
-        <p className="text-sm text-ink-2">Photograph a plant to find out what it is, and what it’s used for in medicine</p>
-      </div>
+    <div className="space-y-8">
+      <PageHead eyebrow="Tool · Plant" sub="Photograph a plant to find out what it is, and what it’s used for in medicine">
+        Identify a <Hand>plant</Hand>
+      </PageHead>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <Card>

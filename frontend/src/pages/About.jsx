@@ -1,14 +1,48 @@
-import { Card, CardBody } from '../components/ui'
+import { ArrowRight, Camera, Wrench } from 'lucide-react'
+import { ButtonLink, Disclosure, Hand, PageHead } from '../components/ui'
 
-const STAGES = [
-  ['Capture', 'You take or upload a photo. For a plant you can add up to 5 photos of the same plant.'],
-  ['Clean up', 'The photo is resized and its contrast evened out so the text or object is easier to read.'],
-  ['Read', 'A model reads the photo: OCR for text, a vision model for labels and handwriting, an image model for plants and captions.'],
-  ['Verify', 'What was read is checked against data and fixed rules. A value that fails a check is marked, not guessed.'],
-  ['Explain', 'Only after the facts are checked does a language model put them in plain words. It never adds a medicine or a number.'],
+const FLOW = [
+  { n: null, label: 'Your photo', cls: 'border border-control bg-card' },
+  { n: '01', label: 'Read', cls: 'border border-control bg-card' },
+  { n: '02', label: 'Check with rules and data', cls: 'bg-accent font-semibold text-on-accent shadow-peach' },
+  { n: '03', label: 'AI explains', cls: 'bg-lav text-lav-ink' },
+  { n: null, label: 'Your answer', cls: 'bg-dark text-on-dark' },
 ]
 
-const TOOLS = [
+const ROWS = [
+  {
+    tool: 'Prescription',
+    href: '#/prescription',
+    read: 'Finds printed or handwritten lines and the medicine names on them',
+    check: 'Matches each name to a medicine list, turns 1-0-1 into “twice a day”, checks your allergies, adds codes',
+    explain: 'A short summary of each medicine, marked as a draft for review',
+  },
+  {
+    tool: 'Food label',
+    href: '#/product-label',
+    read: 'Reads the nutrition table and the ingredients list',
+    check:
+      'Works out Nutri-Score and NOVA group with the official rules, checks the calories add up, names each additive and allergen',
+    explain: '2 or 3 lines on why the product got its grade',
+  },
+  {
+    tool: 'Plant',
+    href: '#/plant',
+    read: 'Looks at up to 5 photos of leaf, flower, fruit or bark',
+    check: 'Compares them with known plant species and gives a match score for each',
+    explain: 'Traditional uses in English, Hindi and Kannada, never doses',
+  },
+  {
+    tool: 'Caption',
+    href: '#/caption',
+    read: 'Looks at the whole photo',
+    check: 'Two models, CATR and BLIP, each write a sentence. You choose which to see',
+    explain: 'The attention view shows where each word came from',
+  },
+]
+
+// The full technical steps, for anyone who wants them.
+const TECH = [
   {
     id: 'rx',
     title: 'Read a prescription',
@@ -65,54 +99,134 @@ const TOOLS = [
 
 export default function About() {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-medium">How it works</h1>
-        <p className="text-ink-2">
-          Every tool follows the same rule: the AI reads, data checks, and the language model only explains. Nothing it
-          says about a medicine or a score is made up.
-        </p>
-      </div>
+    <div className="space-y-16 sm:space-y-20">
+      <section className="relative isolate text-center">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-12 -z-10 h-96 overflow-hidden">
+          <div className="blob left-[4%] top-8 size-72 bg-sage" />
+          <div className="blob breathe right-[6%] top-0 size-80 bg-accent" />
+        </div>
+        <PageHead
+          eyebrow="How it works"
+          className="mx-auto max-w-3xl [&_p:last-child]:mx-auto"
+          sub="Every answer is made in three steps. The names and numbers you see come from step two, where they are checked against rules and data. The AI in step three only puts that checked result into plain words."
+        >
+          Read, check, then <Hand>explain</Hand>
+        </PageHead>
+        <ol aria-label="The steps" className="reveal mt-10 flex flex-wrap items-center justify-center gap-x-2 gap-y-3 [animation-delay:120ms]">
+          {FLOW.map(({ n, label, cls }, i) => (
+            <li key={label} className="flex items-center gap-2">
+              {i > 0 && <ArrowRight className="size-4 text-ink-3" strokeWidth={1.75} aria-hidden="true" />}
+              <span className={`inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm ${cls}`}>
+                {n && <span className="font-mono text-xs opacity-70">{n}</span>}
+                {label}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-      <Card aria-labelledby="pipeline-h">
-        <CardBody>
-          <h2 id="pipeline-h" className="text-lg font-medium">
-            The shared pipeline
-          </h2>
-          <ol className="grid gap-4 sm:grid-cols-5 sm:gap-3">
-            {STAGES.map(([name, text], i) => (
-              <li key={name} className="space-y-1 border-t border-hairline pt-3 sm:border-t-2 sm:border-accent">
-                <p className="text-sm font-medium">
-                  <span className="mr-1.5 font-mono text-xs text-ink-2">{i + 1}</span>
-                  {name}
-                </p>
-                <p className="text-sm text-ink-2">{text}</p>
-              </li>
-            ))}
-          </ol>
-        </CardBody>
-      </Card>
-
-      {TOOLS.map((t) => (
-        <Card key={t.id} aria-labelledby={`${t.id}-h`}>
-          <CardBody>
-            <div className="space-y-1">
-              <h2 id={`${t.id}-h`} className="text-lg font-medium">
-                {t.title}
-              </h2>
-              <p className="text-sm text-ink-2">{t.summary}</p>
-            </div>
-            <ol className="space-y-2.5 text-sm">
-              {t.steps.map((s, i) => (
-                <li key={i} className="grid grid-cols-[1.5rem_1fr] gap-2">
-                  <span className="font-mono text-xs leading-5 text-ink-2">{i + 1}</span>
-                  <span>{s}</span>
-                </li>
+      <section aria-labelledby="table-h">
+        <h2 id="table-h" className="sr-only">
+          What each tool does at each step
+        </h2>
+        {/* Table on wide screens */}
+        <div className="hidden overflow-hidden rounded-card border border-hairline bg-card md:block">
+          <table className="w-full table-fixed text-left text-sm">
+            <thead className="bg-raised font-mono text-xs uppercase tracking-[0.08em] text-ink-3">
+              <tr>
+                <th scope="col" className="w-[17%] px-6 py-4 font-normal">Tool</th>
+                <th scope="col" className="px-6 py-4 font-normal">01 · Read</th>
+                <th scope="col" className="bg-accent-soft px-6 py-4 font-normal">02 · Check</th>
+                <th scope="col" className="px-6 py-4 font-normal">03 · Explain</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ROWS.map((r) => (
+                <tr key={r.tool} className="border-t border-hairline align-top">
+                  <th scope="row" className="px-6 py-5 font-medium">
+                    <a href={r.href} className="text-link underline underline-offset-4">
+                      {r.tool}
+                    </a>
+                  </th>
+                  <td className="px-6 py-5">{r.read}</td>
+                  <td className="bg-accent-soft px-6 py-5">{r.check}</td>
+                  <td className="px-6 py-5">{r.explain}</td>
+                </tr>
               ))}
-            </ol>
-          </CardBody>
-        </Card>
-      ))}
+            </tbody>
+          </table>
+        </div>
+        {/* Cards on phones */}
+        <ul className="space-y-4 md:hidden">
+          {ROWS.map((r) => (
+            <li key={r.tool} className="space-y-3 rounded-card border border-hairline bg-card p-5">
+              <a href={r.href} className="text-lg font-semibold text-link underline underline-offset-4">
+                {r.tool}
+              </a>
+              <dl className="space-y-3 text-sm">
+                {[
+                  ['01 · Read', r.read, ''],
+                  ['02 · Check', r.check, 'rounded-2xl bg-accent-soft p-3'],
+                  ['03 · Explain', r.explain, ''],
+                ].map(([k, v, cls]) => (
+                  <div key={k} className={cls}>
+                    <dt className="font-mono text-xs uppercase tracking-[0.08em] text-ink-3">{k}</dt>
+                    <dd className="mt-0.5">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mx-auto max-w-2xl space-y-10 text-lg">
+        <div className="space-y-2">
+          <h2 className="text-2xl font-semibold tracking-tight">
+            What the AI never <Hand>does</Hand>
+          </h2>
+          <p>
+            It does not invent medicine names, doses, nutrient values or scores. If something could not be read, you see
+            “Not sure”, never a guess. Those words are there on purpose, so you know when to ask someone.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-2xl font-semibold tracking-tight">What happens to your photo</h2>
+          <p>It is sent to Pehchaan, processed, and then not kept. There is no account and no history.</p>
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-2xl font-semibold tracking-tight">When to ask a person</h2>
+          <p>
+            Always, for medicine. Pehchaan helps you read a prescription; your doctor or pharmacist decides. And never eat
+            a plant because of a match.
+          </p>
+        </div>
+
+        <div className="text-base">
+          <p className="eyebrow mb-2">For the curious</p>
+          {TECH.map((t) => (
+            <Disclosure key={t.id} icon={Wrench} title={t.title} hint="Technical details">
+              <p className="mb-3 text-sm text-ink-2">{t.summary}</p>
+              <ol className="space-y-2.5 text-sm">
+                {t.steps.map((s, i) => (
+                  <li key={i} className="grid grid-cols-[1.5rem_1fr] gap-2">
+                    <span className="font-mono text-xs leading-5 text-ink-3">{i + 1}</span>
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ol>
+            </Disclosure>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink variant="primary" href="#/prescription">
+            <Camera className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            Choose a photo
+          </ButtonLink>
+          <ButtonLink href="#/">Back to home</ButtonLink>
+        </div>
+      </section>
     </div>
   )
 }

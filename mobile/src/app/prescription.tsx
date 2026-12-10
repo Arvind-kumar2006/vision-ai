@@ -4,6 +4,7 @@ import { analyzePrescription } from '@/api/client'
 import { RxIllustration } from '@/components/Decorations'
 import { HowItWorks, ResultTips, SafetyBanner } from '@/components/FeatureUI'
 import { PhotoField } from '@/components/PhotoPicker'
+import { SpeakButton } from '@/components/SpeakButton'
 import { MedicineCard } from '@/components/prescription/MedicineCard'
 import { DetailSection, LoadingResult, ResultError, ResultSummary } from '@/components/result/ResultParts'
 import {
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui'
 import { addHistory } from '@/lib/history'
 import { Photo, photoFromParams } from '@/lib/photos'
+import { prescriptionSpeech } from '@/lib/spokenText'
 import { useLocalSearchParams } from 'expo-router'
 import { MedicineItem, PrescriptionResult } from '@/types/api'
 
@@ -171,10 +173,13 @@ export default function PrescriptionScreen() {
             icon="document-text-outline"
             tone={conflicts.length ? 'bad' : toCheck > 0 ? 'warn' : 'good'}
             footer={
-              <Disclaimer>
-                A reading aid, not medical advice. Handwriting is often misread, so confirm every medicine and dose
-                with your doctor or pharmacist.
-              </Disclaimer>
+              <View style={{ gap: 10 }}>
+                {unreadable ? null : <SpeakButton text={(lang) => prescriptionSpeech(result, NEEDS_CHECK, lang)} />}
+                <Disclaimer>
+                  A reading aid, not medical advice. Handwriting is often misread, so confirm every medicine and dose
+                  with your doctor or pharmacist.
+                </Disclaimer>
+              </View>
             }
           />
 

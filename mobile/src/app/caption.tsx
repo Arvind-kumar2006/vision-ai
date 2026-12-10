@@ -8,9 +8,11 @@ import { QuickTipBanner } from '@/components/FeatureUI'
 import { PhotoField } from '@/components/PhotoPicker'
 import { DetailSection, LoadingResult, ResultError, ResultSummary } from '@/components/result/ResultParts'
 import { ActionButton, Badge, Body, Card, Disclaimer, KeyValue, Screen } from '@/components/ui'
+import { SpeakButton } from '@/components/SpeakButton'
 import { useTheme } from '@/components/ThemeProvider'
 import { CAPTION_MODELS, HEATMAP_LABEL, modelName } from '@/lib/captionModels'
 import { capitalize } from '@/lib/format'
+import { captionSpeech } from '@/lib/spokenText'
 import { addHistory } from '@/lib/history'
 import { Photo, photoFromParams } from '@/lib/photos'
 import { useLocalSearchParams } from 'expo-router'
@@ -231,6 +233,7 @@ export default function CaptionScreen() {
               onPress: copy,
               icon: copied ? 'checkmark' : 'copy-outline',
             }}
+            footer={<SpeakButton text={(lang) => captionSpeech(result.caption, lang)} />}
           />
 
           <Card style={{ gap: 10 }}>

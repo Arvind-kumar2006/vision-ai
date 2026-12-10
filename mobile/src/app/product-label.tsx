@@ -5,6 +5,7 @@ import { getProductExplanation, interpretProductLabel } from '@/api/client'
 import { JarIllustration, MiniNutritionLabel } from '@/components/Decorations'
 import { HowItWorks, SafetyBanner } from '@/components/FeatureUI'
 import { PhotoField } from '@/components/PhotoPicker'
+import { SpeakButton } from '@/components/SpeakButton'
 import {
   ExplanationCard,
   IngredientsCard,
@@ -18,6 +19,7 @@ import { useTheme } from '@/components/ThemeProvider'
 import { fonts } from '@/lib/theme'
 import { addHistory, updateHistoryResult } from '@/lib/history'
 import { Photo, photoFromParams } from '@/lib/photos'
+import { productLabelSpeech } from '@/lib/spokenText'
 import { useLocalSearchParams } from 'expo-router'
 import { AiScore, ProductLabelResult } from '@/types/api'
 
@@ -226,7 +228,12 @@ export default function ProductLabelScreen() {
 
       {ok ? (
         <>
-          <LabelHeader result={result} aiScore={aiScore} scoring={explanationLoading} />
+          <LabelHeader
+            result={result}
+            aiScore={aiScore}
+            scoring={explanationLoading}
+            footer={<SpeakButton text={(lang) => productLabelSpeech(result, aiScore, explanation, lang)} />}
+          />
 
           {readNotes.length ? (
             <Banner title="Check these values on the pack" message={readNotes.join(' ')} tone="warn" />

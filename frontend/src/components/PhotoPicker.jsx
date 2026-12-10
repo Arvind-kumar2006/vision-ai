@@ -1,4 +1,4 @@
-import { Camera, ImageUp, RefreshCw, X } from 'lucide-react'
+import { Camera, FolderOpen, RefreshCw, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from './ui'
 
@@ -31,7 +31,7 @@ export default function PhotoPicker({ hasPhoto, onFile, onClear, children, disab
   if (hasPhoto) {
     return (
       <div className="space-y-3">
-        <div className="overflow-hidden rounded-control border border-hairline bg-raised">{children}</div>
+        <div className="overflow-hidden rounded-card border border-hairline bg-raised">{children}</div>
         <div className="flex gap-2">
           <Button className="flex-1" onClick={() => inputRef.current?.click()} disabled={disabled}>
             <RefreshCw className="size-4" strokeWidth={1.75} aria-hidden="true" />
@@ -59,17 +59,25 @@ export default function PhotoPicker({ hasPhoto, onFile, onClear, children, disab
         setDragging(false)
         pick(e.dataTransfer.files)
       }}
-      className={`grid justify-items-center gap-3 rounded-control border-2 border-dashed px-5 py-8 text-center transition-colors duration-150 ${
-        dragging ? 'border-accent bg-accent-soft' : 'border-control bg-card'
+      className={`grid justify-items-center gap-4 rounded-card border-2 border-dashed px-5 py-10 text-center transition-colors duration-150 sm:py-14 ${
+        dragging ? 'border-link bg-accent-soft' : 'border-accent bg-accent-soft/40'
       }`}
     >
-      <ImageUp className="size-7 text-ink-3" strokeWidth={1.5} aria-hidden="true" />
-      <p className="hidden text-ink-2 sm:block">Drag a photo here, or</p>
-      <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={disabled}>
-        <Camera className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-        {label}
-      </Button>
-      <p className="text-xs text-ink-3">JPG, PNG or WebP, up to 10 MB</p>
+      <span className="grid size-16 place-items-center rounded-full bg-accent text-on-accent shadow-peach">
+        <Camera className="size-7" strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <p className="text-xl font-semibold">Drop a photo here</p>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={disabled}>
+          <Camera className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+          {label}
+        </Button>
+        <Button className="hidden sm:inline-flex" onClick={() => inputRef.current?.click()} disabled={disabled}>
+          <FolderOpen className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+          Choose a file
+        </Button>
+      </div>
+      <p className="font-mono text-xs uppercase tracking-[0.08em] text-ink-3">JPG, PNG or WebP · <span className="whitespace-nowrap">up to 10 MB</span></p>
       {input}
     </div>
   )

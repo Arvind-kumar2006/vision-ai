@@ -7,7 +7,7 @@ import Explanation, { AiScoreBadge, ScoreMeter, scoreTone, useExplanation } from
 import NutriScoreStrip from '../components/product-label/NutriScore'
 import PrintedNutritionTable from '../components/product-label/PrintedNutritionTable'
 import NutritionTable from '../components/product-label/NutritionTable'
-import { Banner, Button, Card, CardBody, Disclosure, Source, Spinner } from '../components/ui'
+import { Banner, Button, Card, CardBody, Disclosure, Hand, PageHead, Source, Spinner } from '../components/ui'
 import { photoProblem } from '../lib/photos'
 import { novaVerdict, verdict } from '../lib/verdict'
 
@@ -319,11 +319,10 @@ export default function FoodLabel() {
   const unreadable = result && !ok ? result.message : null
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-xl font-medium">Check a food label</h1>
-        <p className="text-sm text-ink-2">Photograph the back of a pack to see how healthy it is and what’s in it</p>
-      </div>
+    <div className="space-y-8">
+      <PageHead eyebrow="Tool · Food label" sub="Photograph the back of a pack to see how healthy it is and what’s in it">
+        Check a food <Hand>label</Hand>
+      </PageHead>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <Card>

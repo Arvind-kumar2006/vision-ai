@@ -1,4 +1,4 @@
-import { Eye, Image as ImageIcon, Leaf, Moon, Package, Pill, Sun } from 'lucide-react'
+import { Moon, ScanEye, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import About from './pages/About'
 import Caption from './pages/Caption'
@@ -18,10 +18,10 @@ const ROUTES = {
 const pageFromHash = () => ROUTES[window.location.hash] ?? 'home'
 
 const TOOLS = [
-  { page: 'caption', href: '#/caption', label: 'Caption a photo', short: 'Caption', icon: ImageIcon },
-  { page: 'prescription', href: '#/prescription', label: 'Read a prescription', short: 'Prescription', icon: Pill },
-  { page: 'label', href: '#/product-label', label: 'Check a food label', short: 'Food label', icon: Package },
-  { page: 'plant', href: '#/plant', label: 'Identify a plant', short: 'Plant', icon: Leaf },
+  { page: 'caption', href: '#/caption', short: 'Caption' },
+  { page: 'prescription', href: '#/prescription', short: 'Prescription' },
+  { page: 'label', href: '#/product-label', short: 'Food label' },
+  { page: 'plant', href: '#/plant', short: 'Plant' },
 ]
 
 function useTheme() {
@@ -39,58 +39,44 @@ function useTheme() {
 }
 
 function Header({ page, theme, onToggleTheme }) {
+  const link = (active) =>
+    `inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium no-underline transition-colors duration-150 ${
+      active ? 'bg-accent-soft text-ink' : 'text-ink-2 hover:bg-raised hover:text-ink'
+    }`
   return (
-    <header className="border-b border-hairline bg-card">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 sm:px-6">
-        <a href="#/" className="flex min-h-14 items-center gap-2 text-lg font-semibold text-ink no-underline">
-          <span className="grid size-7 place-items-center rounded-[7px] bg-accent text-on-accent">
-            <Eye className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+    <header className="sticky top-0 z-20 border-b border-hairline bg-page/85 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-6">
+        <a href="#/" className="flex min-h-16 items-center gap-2.5 text-lg font-semibold text-ink no-underline">
+          <span className="grid size-9 place-items-center rounded-full bg-accent text-on-accent">
+            <ScanEye className="size-[18px]" strokeWidth={2} aria-hidden="true" />
           </span>
           Pehchaan
         </a>
         <nav
-          aria-label="Tools"
-          className="order-3 -mx-4 flex w-[calc(100%+2rem)] border-t border-hairline sm:order-none sm:mx-0 sm:w-auto sm:border-t-0"
+          aria-label="Main"
+          className="order-3 -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 pb-3 md:order-none md:mx-0 md:ml-auto md:w-auto md:overflow-visible md:px-0 md:pb-0"
         >
-          {TOOLS.map(({ page: p, href, label, short, icon: Icon }) => {
-            const active = p === page
-            return (
-              <a
-                key={p}
-                href={href}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-12 flex-1 items-center justify-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors duration-150 sm:min-h-14 sm:flex-none ${
-                  active ? 'border-accent text-ink' : 'border-transparent text-ink-2 hover:text-ink'
-                }`}
-              >
-                <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                <span className="sm:hidden">{short}</span>
-                <span className="hidden sm:inline">{label}</span>
-              </a>
-            )
-          })}
-        </nav>
-        <div className="ml-auto flex items-center gap-1">
-          <a
-            href="#/about"
-            aria-current={page === 'about' ? 'page' : undefined}
-            className={`rounded-control px-2 py-2 text-sm ${page === 'about' ? 'text-ink' : 'text-ink-2 hover:text-ink'}`}
-          >
+          {TOOLS.map(({ page: p, href, short }) => (
+            <a key={p} href={href} aria-current={p === page ? 'page' : undefined} className={link(p === page)}>
+              {short}
+            </a>
+          ))}
+          <a href="#/about" aria-current={page === 'about' ? 'page' : undefined} className={link(page === 'about')}>
             How it works
           </a>
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="grid size-11 place-items-center rounded-control text-ink-2 transition-colors duration-150 hover:bg-raised hover:text-ink"
-          >
-            {theme === 'dark' ? (
-              <Sun className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <Moon className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-            )}
-          </button>
-        </div>
+        </nav>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="ml-auto grid size-11 place-items-center rounded-full border border-hairline bg-card text-ink-2 transition-colors duration-150 hover:text-ink md:ml-2"
+        >
+          {theme === 'dark' ? (
+            <Sun className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <Moon className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+          )}
+        </button>
       </div>
     </header>
   )
@@ -98,12 +84,20 @@ function Header({ page, theme, onToggleTheme }) {
 
 function Footer() {
   return (
-    <footer className="mx-auto mt-8 flex w-full max-w-6xl flex-wrap gap-x-6 gap-y-1 border-t border-hairline px-4 py-5 text-xs text-ink-2 sm:px-6">
-      <span>Pehchaan is a student project, not a medical device</span>
-      <a href="#/about" className="text-accent underline underline-offset-4">
-        How it works
-      </a>
-      <span>Additive names from Open Food Facts (ODbL)</span>
+    <footer className="mx-auto mt-12 w-full max-w-6xl border-t border-hairline px-4 py-6 text-sm text-ink-2 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <span>
+          <span className="font-medium text-ink">Pehchaan</span> · Photo lo, pehchaano.
+        </span>
+        <span className="font-mono text-xs uppercase tracking-[0.08em] text-ink-3">Free · photos not kept</span>
+      </div>
+      <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-3">
+        <span>A student project, not a medical device</span>
+        <a href="#/about" className="text-link underline underline-offset-4">
+          How it works
+        </a>
+        <span>Additive names from Open Food Facts (ODbL)</span>
+      </p>
     </footer>
   )
 }
@@ -132,7 +126,7 @@ export default function App() {
         Skip to content
       </button>
       <Header page={page} theme={theme} onToggleTheme={toggleTheme} />
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
         {page === 'home' && <Home />}
         {page === 'caption' && <Caption />}
         {page === 'prescription' && <Prescription />}

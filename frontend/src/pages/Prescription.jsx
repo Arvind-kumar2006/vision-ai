@@ -3,14 +3,14 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { analyzePrescription } from '../api/client'
 import PhotoPicker from '../components/PhotoPicker'
 import { AllergyAlerts, ClinicalSummary, HowToTake, MedicineCodes, ReviewPanel } from '../components/prescription/Clinical'
-import { Banner, Button, Card, CardBody, Disclaimer, Disclosure, Source, Spinner } from '../components/ui'
+import { Banner, Button, Card, CardBody, Disclaimer, Disclosure, Hand, PageHead, Source, Spinner } from '../components/ui'
 import { photoProblem } from '../lib/photos'
 import { LEVELS, visibleColumns } from '../lib/prescriptionTable'
 
 
 const STATUS = {
   matched: { label: 'Matched', icon: CheckCircle2, cls: 'border-success-line bg-success-soft text-success' },
-  known_brand: { label: 'Known brand', icon: Bookmark, cls: 'border-hairline bg-accent-soft text-accent' },
+  known_brand: { label: 'Known brand', icon: Bookmark, cls: 'border-hairline bg-lav text-lav-ink' },
   verify: { label: 'Verify', icon: CircleHelp, cls: 'border-warning-line bg-warning-soft text-warning' },
   unmatched: { label: 'Not found', icon: XCircle, cls: 'border-danger-line bg-danger-soft text-danger' },
 }
@@ -274,7 +274,7 @@ function MedicineTable({ medicines, picks, onPick, columns }) {
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpen(isOpen ? null : i)}
-                      className="mt-1 inline-flex min-h-9 items-center gap-1 text-xs font-medium text-accent underline underline-offset-4"
+                      className="mt-1 inline-flex min-h-9 items-center gap-1 text-xs font-medium text-link underline underline-offset-4"
                     >
                       {isOpen ? 'Hide details' : 'Details'}
                       <ChevronDown className={`size-3.5 ${isOpen ? 'rotate-180' : ''}`} strokeWidth={2} aria-hidden="true" />
@@ -477,11 +477,10 @@ export default function Prescription() {
   )
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-xl font-medium">Read a prescription</h1>
-        <p className="text-sm text-ink-2">Find out which medicines a prescription lists, and what each one is for</p>
-      </div>
+    <div className="space-y-8">
+      <PageHead eyebrow="Tool · Prescription" sub="Find out which medicines a prescription lists, and what each one is for">
+        Read a <Hand>prescription</Hand>
+      </PageHead>
       {error && (
         <Banner kind="error" role="alert" title="That didn’t work">
           {error}

@@ -1,12 +1,53 @@
 import { AlertCircle, AlertTriangle, ChevronDown, Clock, CloudOff, Info } from 'lucide-react'
 
-/** Shared building blocks. Quiet chrome: neutrals, one ink-blue accent, hairlines, no glow. */
+/** Shared building blocks. Warm paper, peach pill buttons, soft round cards, one handwritten accent word. */
 
-const BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 text-base font-medium transition-colors duration-150 ease-out disabled:cursor-not-allowed'
+const BTN = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-medium transition-[background-color,box-shadow,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:shadow-none'
 const VARIANTS = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-hover disabled:bg-raised disabled:text-ink-3',
+  primary: 'bg-accent text-on-accent shadow-peach hover:bg-accent-hover disabled:bg-raised disabled:text-ink-3',
   secondary: 'border border-control bg-card text-ink hover:bg-raised disabled:border-hairline disabled:text-ink-3',
-  text: 'min-h-11 px-1 text-accent underline underline-offset-4 hover:text-accent-hover',
+  dark: 'bg-dark text-on-dark hover:opacity-90 dark:border dark:border-hairline',
+  text: 'min-h-11 px-1 text-link underline underline-offset-4 hover:opacity-80',
+}
+
+/** Link styled like a Button (same variants). */
+export function ButtonLink({ variant = 'secondary', className = '', children, ...props }) {
+  return (
+    <a className={`${BTN} no-underline ${VARIANTS[variant]} ${className}`} {...props}>
+      {children}
+    </a>
+  )
+}
+
+/** The one handwritten coral word in a heading. */
+export function Hand({ children }) {
+  return <span className="hand">{children}</span>
+}
+
+/** Page opening: mono eyebrow, heading with a <Hand> word, one line of plain sub-copy. */
+export function PageHead({ eyebrow, children, sub, as: Tag = 'h1', size = 'page', className = '' }) {
+  const sizes = {
+    page: 'text-3xl sm:text-[2.75rem] sm:leading-[1.1]',
+    section: 'text-2xl sm:text-3xl',
+  }
+  return (
+    <div className={`reveal space-y-2 ${className}`}>
+      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+      <Tag className={`font-semibold tracking-tight text-ink ${sizes[size]}`}>{children}</Tag>
+      {sub && <p className="max-w-2xl text-lg text-ink-2">{sub}</p>}
+    </div>
+  )
+}
+
+/** Soft tinted panel: sage (privacy, calm), lavender (AI), peach (checks), warning. */
+export function Tint({ tone = 'sage', className = '', children }) {
+  const tones = {
+    sage: 'bg-sage text-ink [&_.tint-ink]:text-sage-ink',
+    lav: 'bg-lav text-ink [&_.tint-ink]:text-lav-ink',
+    peach: 'bg-accent-soft text-ink [&_.tint-ink]:text-link',
+    warning: 'border border-warning-line bg-warning-soft text-ink [&_.tint-ink]:text-warning',
+  }
+  return <div className={`rounded-card p-5 sm:p-6 ${tones[tone]} ${className}`}>{children}</div>
 }
 
 export function Button({ variant = 'secondary', className = '', children, ...props }) {
@@ -26,7 +67,7 @@ export function Card({ as: Tag = 'section', className = '', children, ...props }
 }
 
 export function CardBody({ className = '', children }) {
-  return <div className={`space-y-4 p-5 sm:p-6 ${className}`}>{children}</div>
+  return <div className={`space-y-4 p-5 sm:p-7 ${className}`}>{children}</div>
 }
 
 /** The signature: where a value or answer came from, in small mono text. */
@@ -36,14 +77,14 @@ export function Source({ children, tone = 'neutral', className = '' }) {
     warning: 'border-warning-line bg-warning-soft text-warning',
   }
   return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-tag border px-1.5 font-mono text-xs leading-5 ${tones[tone]} ${className}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-tag border px-2 font-mono text-xs leading-5 ${tones[tone]} ${className}`}>
       {children}
     </span>
   )
 }
 
 const BANNERS = {
-  info: { icon: Info, cls: 'border-hairline bg-raised', ic: 'text-accent' },
+  info: { icon: Info, cls: 'border-hairline bg-raised', ic: 'text-link' },
   warning: { icon: AlertTriangle, cls: 'border-warning-line bg-warning-soft', ic: 'text-warning' },
   error: { icon: AlertCircle, cls: 'border-danger-line bg-danger-soft', ic: 'text-danger' },
   limit: { icon: Clock, cls: 'border-warning-line bg-warning-soft', ic: 'text-warning' },
@@ -80,7 +121,7 @@ export function Disclosure({ title, hint, icon: Icon, defaultOpen = false, child
 
 export function Disclaimer({ children }) {
   return (
-    <p className="flex gap-2 rounded-control bg-raised p-3 text-xs text-ink-2">
+    <p className="flex gap-2 rounded-control bg-lav p-3 text-xs text-ink-2">
       <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <span>{children}</span>
     </p>

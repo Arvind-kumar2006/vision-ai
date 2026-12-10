@@ -5,6 +5,7 @@ import { identifyPlant } from '@/api/client'
 import { MortarIllustration } from '@/components/Decorations'
 import { QuickTipBanner } from '@/components/FeatureUI'
 import { PhotoStrip } from '@/components/PhotoPicker'
+import { SpeakButton } from '@/components/SpeakButton'
 import { CandidateList } from '@/components/plant/CandidateList'
 import { PlantUses } from '@/components/plant/PlantUses'
 import { DetailSection, LoadingResult, ResultError, ResultSummary } from '@/components/result/ResultParts'
@@ -23,7 +24,8 @@ import { usePlantUses } from '@/hooks/usePlantUses'
 import { addHistory } from '@/lib/history'
 import { Photo, photoFromParams } from '@/lib/photos'
 import { useLocalSearchParams } from 'expo-router'
-import { LANGS, strings } from '@/lib/plantStrings'
+import { LANGS, PlantLang, strings } from '@/lib/plantStrings'
+import { plantSpeech } from '@/lib/spokenText'
 import { fonts } from '@/lib/theme'
 import { PlantCandidate, PlantResult } from '@/types/api'
 
@@ -46,7 +48,7 @@ export default function PlantsScreen() {
   const params = useLocalSearchParams<{ photo?: string; uri?: string; width?: string; height?: string }>()
   const [photos, setPhotos] = useState<Photo[]>(() => { const p = photoFromParams(params); return p ? [p] : [] })
   const [organ, setOrgan] = useState('auto')
-  const [lang, setLang] = useState('en')
+  const [lang, setLang] = useState<PlantLang>('en')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<PlantResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -242,6 +244,17 @@ export default function PlantsScreen() {
                 )
               })}
             </View>
+            <SpeakButton
+              lang={lang}
+              langs={['en', 'hi', 'kn']}
+              text={(sayLang) =>
+                plantSpeech(
+                  best,
+                  { lowConfidence: result.low_confidence, guide: selected ? null : result.guide, uses },
+                  sayLang,
+                )
+              }
+            />
           </Card>
 
           <PlantUses

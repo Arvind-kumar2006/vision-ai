@@ -4,7 +4,7 @@ import { captionImage, getHealth } from '../api/client'
 import { CAPTION_MODELS, heatmapLabel, modelName } from '../lib/captionModels'
 import AttentionImage from '../components/AttentionImage'
 import PhotoPicker from '../components/PhotoPicker'
-import { Banner, Button, Card, CardBody, Disclaimer, Spinner } from '../components/ui'
+import { Banner, Button, Card, CardBody, Disclaimer, Hand, PageHead, Spinner } from '../components/ui'
 import { photoProblem } from '../lib/photos'
 
 
@@ -26,7 +26,7 @@ function ModelPicker({ value, onChange, disabled }) {
             <label
               key={m.id}
               className={`flex cursor-pointer items-start gap-3 rounded-control border px-3 py-2.5 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${
-                on ? 'border-accent bg-accent-soft' : 'border-hairline bg-card hover:bg-raised'
+                on ? 'border-link bg-accent-soft' : 'border-hairline bg-card hover:bg-raised'
               } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
             >
               <input
@@ -35,7 +35,7 @@ function ModelPicker({ value, onChange, disabled }) {
                 value={m.id}
                 checked={on}
                 onChange={() => onChange(m.id)}
-                className="mt-1 size-4 accent-[var(--accent)]"
+                className="mt-1 size-4 accent-[var(--link)]"
               />
               <span className="grid">
                 <span className="text-sm font-medium">{m.name}</span>
@@ -155,11 +155,10 @@ export default function Caption() {
   const caption = result?.caption ? result.caption.charAt(0).toUpperCase() + result.caption.slice(1) : ''
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-xl font-medium">Caption a photo</h1>
-        <p className="text-sm text-ink-2">A one-line description of any photo, and where the model looked for each word</p>
-      </div>
+    <div className="space-y-8">
+      <PageHead eyebrow="Tool · Caption" sub="A one-line description of any photo, and where the model looked for each word">
+        Caption a <Hand>photo</Hand>
+      </PageHead>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <Card>
