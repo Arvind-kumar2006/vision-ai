@@ -17,6 +17,7 @@ from model.prescription import vision as rx_vision
 from model.prescription.pipeline import PrescriptionPipeline
 
 from . import client
+from .simplify import gemini_result
 
 log = logging.getLogger("prescription.gemini")
 _swap_lock = threading.Lock()
@@ -66,7 +67,7 @@ class GeminiPrescriptionPipeline(PrescriptionPipeline):
             original = rx_pipeline.rx_vision
             rx_pipeline.rx_vision = GeminiReader()
             try:
-                return super().run(image)
+                return gemini_result(super().run(image))
             except Exception as exc:
                 log.warning("Gemini pipeline failed (%s); running the standard pipeline", type(exc).__name__)
             finally:

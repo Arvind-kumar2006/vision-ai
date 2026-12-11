@@ -124,3 +124,4 @@ class PrescriptionResult(BaseModel):
     reader: Dict[str, object] = Field(default_factory=dict)            # which free components read this    # preprocess_ms, ocr_ms, ai_ms, match_ms, total_ms
     preprocessing: List[str] = Field(default_factory=list)
     ocr_engine: str = ""
+    simple: Optional[Dict[str, object]] = None   # Gemini engine: short summary (model/prescription_fallBack/simplify.py)
