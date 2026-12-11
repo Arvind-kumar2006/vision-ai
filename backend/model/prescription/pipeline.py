@@ -178,6 +178,55 @@ def medicine_block(med: Dict[str, Any], rows: List[Dict[str, Any]]) -> str:
     return " ".join(parts)
 
 
+OR_END = re.compile(r"(?i)[\s(]\(?or\)?\s*$")
+OCR_FIX_SIMILAR = 0.7
+
+
+def join_or_lines(vision_meds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """"2) Tab. Clonazepam (or)" + next line "Lonazep / Clonotril 2mg" is ONE medicine with alternative names."""
+    out: List[Dict[str, Any]] = []
+    for v in vision_meds:
+        prev = out[-1] if out else None
+        if prev is not None and OR_END.search(prev.get("line") or prev["name"]):
+            prev = dict(prev)
+            prev["name"] = f'{prev["name"]} / {v["name"]}'
+            for k in ("strength", "form", "dose", "duration"):
+                prev[k] = prev.get(k) or v.get(k)
+            prev["line"] = f'{prev.get("line") or ""} {v.get("line") or ""}'.strip()
+            out[-1] = prev
+            continue
+        out.append(v)
+    return out
+
+
+def ocr_corrected(vision_meds: List[Dict[str, Any]], med_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A name the vision model read that the dictionary does not know exactly, where the OCR line has a lookalike
+    word that IS an exact dictionary brand, takes the OCR word: OCR "Lonazep" (clonazepam) beats vision "Lorazep"
+    (would match Lorzep, lorazepam). Exact OCR letters are better evidence than a model's guess at handwriting."""
+    from .medicine_db import get_index, match_medicine, split_names
+    index = get_index()
+    if index is None:
+        return vision_meds
+    words = {w for r in med_rows for w in re.findall(r"[A-Za-z]{4,}", r["text"])}
+    exact = lambda n: (lambda m: m["match_status"] == "matched" and (m["match_score"] or 0) >= 99)(
+        match_medicine(n, None, index))
+    out = []
+    for v in vision_meds:
+        parts = split_names(v["name"]) or [v["name"]]
+        fixed = []
+        for p in parts:
+            near = sorted(((SequenceMatcher(None, p.lower(), w.lower()).ratio(), w) for w in words
+                           if w.lower() != p.lower()), reverse=True)
+            near = [w for s, w in near if s >= OCR_FIX_SIMILAR]
+            if near and not exact(p):
+                p = next((w for w in near if exact(w)), p)
+            fixed.append(p)
+        if fixed != parts:
+            v = {**v, "name": " / ".join(dict.fromkeys(fixed))}
+        out.append(v)
+    return out
+
+
 def merge_vision(meds: List[Dict[str, Any]], vision_meds: List[Dict[str, Any]],
                  med_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Add the vision model's reading to the on-device medicines.
@@ -185,6 +234,7 @@ def merge_vision(meds: List[Dict[str, Any]], vision_meds: List[Dict[str, Any]],
     tried first and the OCR name stays as an alternative, so the dictionary match picks the better reading.
     New medicine: evidence ["vision model"] only, "name" to check; it is kept later only if the dictionary knows it."""
     from .extract import grounding_score
+    vision_meds = ocr_corrected(join_or_lines(vision_meds), med_rows)
     used = set()
     for v in vision_meds:
         if not _name_like(v["name"]):
@@ -206,7 +256,9 @@ def merge_vision(meds: List[Dict[str, Any]], vision_meds: List[Dict[str, Any]],
                 m["name"] = v["name"]
             m.setdefault("evidence", []).append("vision model")
             m["strength"] = m.get("strength") or v.get("strength")
-            m["form"] = m.get("form") or v.get("form")
+            # the form written on the OCR line ("Tab zocalm 5mg") beats the vision model's guess ("syrup")
+            from .medicine_db import parse_form
+            m["form"] = m.get("form") or parse_form(m.get("as_written") or "") or v.get("form")
             continue
         if any(SequenceMatcher(None, v["name"].lower(), (m.get("name") or "").lower()).ratio() >= 0.85 for m in meds):
             continue
