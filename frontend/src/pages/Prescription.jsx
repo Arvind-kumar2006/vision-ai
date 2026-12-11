@@ -499,14 +499,14 @@ export default function Prescription() {
       )}
       {result && result.status !== 'unreadable' ? (
         // Keep the source photo visible while the long result remains independently scrollable.
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
           <div className="lg:sticky lg:top-5">{photoCard}</div>
           <div className="min-w-0 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pr-2">
             <Result key={`${result.id}-${result.review_status}`} result={result} onReviewed={setResult} />
           </div>
         </div>
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
           {photoCard}
           <Card className="hidden lg:block">
             <CardBody>
