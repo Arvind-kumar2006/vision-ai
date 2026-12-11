@@ -180,7 +180,7 @@ export default function App() {
       <Sidebar page={page} theme={theme} onToggleTheme={toggleTheme} />
       <div className="flex min-w-0 flex-1 flex-col">
       <TopBar page={page} theme={theme} onToggleTheme={toggleTheme} />
-      <main id="main" tabIndex={-1} className={`mx-auto w-full max-w-[720px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10 ${page === 'prescription' ? 'lg:max-w-[1280px]' : 'lg:max-w-[960px]'}`}>
+      <main id="main" tabIndex={-1} className={`mx-auto w-full max-w-[720px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10 ${['prescription', 'label', 'plant'].includes(page) ? 'lg:max-w-[1280px]' : 'lg:max-w-[960px]'}`}>
         {page === 'home' && <Home />}
         {page === 'caption' && <Caption />}
         {page === 'prescription' && <Prescription />}

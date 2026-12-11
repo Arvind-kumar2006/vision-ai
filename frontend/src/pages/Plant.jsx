@@ -250,7 +250,7 @@ export default function Plant() {
         Identify a <Hand>plant</Hand>
       </PageHead>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <Card className="lg:sticky lg:top-5">
           <CardBody>
             {photos.length ? (
