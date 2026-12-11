@@ -251,7 +251,7 @@ export default function Plant() {
       </PageHead>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-        <Card>
+        <Card className="lg:sticky lg:top-5">
           <CardBody>
             {photos.length ? (
               <PhotoStrip photos={photos} onAdd={add} onRemove={remove} disabled={loading} />
@@ -272,7 +272,7 @@ export default function Plant() {
           </CardBody>
         </Card>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pr-2">
           {error && (
             <Banner kind="error" role="alert" title="That didn’t work">
               {error}

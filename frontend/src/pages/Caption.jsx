@@ -161,7 +161,7 @@ export default function Caption() {
       </PageHead>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-        <Card>
+        <Card className="lg:sticky lg:top-5">
           <CardBody>
             <PhotoPicker hasPhoto={Boolean(preview)} onFile={onFile} onClear={() => (setFile(null), setPreview(null), setResult(null))} disabled={loading}>
               <AttentionImage src={preview} grid={grid} alt="Your photo" />
@@ -197,7 +197,7 @@ export default function Caption() {
           </CardBody>
         </Card>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pr-2">
           {error && (
             <Banner kind="error" role="alert" title="That didn’t work">
               {error}

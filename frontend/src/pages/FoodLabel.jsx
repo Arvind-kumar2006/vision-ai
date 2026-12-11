@@ -325,7 +325,7 @@ export default function FoodLabel() {
       </PageHead>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-        <Card>
+        <Card className="lg:sticky lg:top-5">
           <CardBody>
             <PhotoPicker hasPhoto={Boolean(photo)} onFile={onFile} onClear={() => (setPhoto(null), setResult(null))} disabled={loading}>
               <img src={photo?.url} alt="Your label photo" className="mx-auto block max-h-[420px] w-auto max-w-full" />
@@ -368,7 +368,7 @@ export default function FoodLabel() {
           </CardBody>
         </Card>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pr-2">
           {error && (
             <Banner kind="error" role="alert" title="That didn’t work">
               {error}
