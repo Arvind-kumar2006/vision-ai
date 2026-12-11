@@ -1,5 +1,5 @@
 import { Bookmark, CheckCircle2, ChevronDown, CircleHelp, ClipboardCheck, Eye, Info, XCircle } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { analyzePrescription } from '../api/client'
 import PhotoPicker from '../components/PhotoPicker'
 import { AllergyAlerts, ClinicalSummary, HowToTake, MedicineCodes, ReviewPanel } from '../components/prescription/Clinical'
@@ -10,7 +10,7 @@ import { LEVELS, visibleColumns } from '../lib/prescriptionTable'
 
 const STATUS = {
   matched: { label: 'Matched', icon: CheckCircle2, cls: 'border-success-line bg-success-soft text-success' },
-  known_brand: { label: 'Known brand', icon: Bookmark, cls: 'border-hairline bg-lav text-lav-ink' },
+  known_brand: { label: 'Known brand', icon: Bookmark, cls: 'border-hairline bg-raised text-ink-2' },
   verify: { label: 'Verify', icon: CircleHelp, cls: 'border-warning-line bg-warning-soft text-warning' },
   unmatched: { label: 'Not found', icon: XCircle, cls: 'border-danger-line bg-danger-soft text-danger' },
 }
@@ -19,8 +19,8 @@ function StatusBadge({ status, level }) {
   const s = STATUS[status] ?? STATUS.unmatched
   const Icon = s.icon
   return (
-    <span className="inline-flex flex-col items-start gap-1">
-      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-tag border px-2 py-0.5 text-xs font-medium ${s.cls}`}>
+    <span className="inline-flex flex-col items-start gap-1 sm:items-end">
+      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap h-[22px] rounded-tag border px-2 text-xs font-medium ${s.cls}`}>
         <Icon className="size-3.5" strokeWidth={2} aria-hidden="true" />
         {s.label}
       </span>
@@ -55,22 +55,24 @@ const NO_DESCRIPTION = 'No description available. Ask your pharmacist what this 
 const USES_CREDIT = '“250k Medicines Usage, Side Effects and Substitutes” by Shudhanshu Singh (Kaggle), CC BY-SA 4.0'
 
 /** "What it's for": database text only, never written by AI. A Verify row shows it after a medicine is chosen. */
-function WhatFor({ med, pick }) {
+function WhatForRow({ med, pick }) {
   const confirmed = med.match_status === 'matched' || med.match_status === 'known_brand'
   const chosen = !confirmed && pick ? (med.candidates ?? []).find((c) => c.name === pick) : null
   if (chosen) med = { ...med, what_for: chosen.what_for }
   if (!confirmed && !chosen) return null
   return (
-    <span className="mt-1 block max-w-72 text-sm">
-      {med.what_for ? (
-        <>
-          <span className="text-ink-2">What it’s for:</span> {med.what_for}{' '}
-          <Source className="mt-0.5">from medicine database</Source>
-        </>
-      ) : (
-        <span className="text-ink-2">{NO_DESCRIPTION}</span>
-      )}
-    </span>
+    <>
+      <dt className="text-sm text-ink-2">What it’s for</dt>
+      <dd>
+        {med.what_for ? (
+          <>
+            {med.what_for} <Source className="mt-0.5">from medicine database</Source>
+          </>
+        ) : (
+          <span className="text-ink-2">{NO_DESCRIPTION}</span>
+        )}
+      </dd>
+    </>
   )
 }
 
@@ -118,7 +120,7 @@ function ConfidenceFactors({ med }) {
   if (!med.confidence_factors?.length) return null
   return (
     <div className="rounded-control border border-hairline bg-card p-4">
-      <p className="mb-2 text-sm font-medium">{LEVELS[med.confidence_level]}: how it was worked out</p>
+      <p className="mb-2 text-sm font-semibold">{LEVELS[med.confidence_level]}: how it was worked out</p>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
         {med.confidence_factors.map((f) => (
           <div key={f.factor} className="contents">
@@ -143,7 +145,7 @@ function DbDetails({ med }) {
   const fromUses = med.what_for_source?.startsWith('250k')
   return (
     <div className="rounded-control border border-hairline bg-card p-4">
-      <p className="mb-3 flex items-center gap-2 text-sm font-medium">
+      <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
         From medicine database <Source>Indian Medicine Dataset</Source>
       </p>
       <div className="grid gap-4 text-sm md:grid-cols-3">
@@ -222,99 +224,97 @@ function DbDetails({ med }) {
 }
 
 const HEADINGS = {
-  medicine: 'Medicine',
   contents: 'What’s in it',
   strength: 'Strength',
   dosage: 'How to take it',
-  status: 'Status',
 }
 
+/** One grouped card of numbered medicine rows, each with a label/value grid and a details disclosure. */
 function MedicineTable({ medicines, picks, onPick, columns }) {
   const [open, setOpen] = useState(null)
-  const th = 'border-b border-control px-3 pb-2 text-left text-xs font-medium text-ink-2'
-  const td = 'border-b border-hairline px-3 py-3 align-top text-sm'
   const show = (c) => columns.includes(c)
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] border-collapse">
-        <caption className="sr-only">Medicines on the prescription</caption>
-        <thead>
-          <tr>
-            {columns.map((c) => (
-              <th key={c} scope="col" className={th}>
-                {HEADINGS[c]}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {medicines.map((m, i) => {
-            const readAs = m.read_as || m.name
-            const isOpen = open === i
-            // Only a confirmed match may be shown as the medicine's name; a guess stays in the dropdown.
-            const confirmed = m.match_status === 'matched' || m.match_status === 'known_brand'
-            const title = confirmed ? m.suggested_name || readAs : readAs
-            return (
-              <Fragment key={`${readAs}-${i}`}>
-                <tr className={isOpen ? 'bg-raised' : ''}>
-                  <th scope="row" className={`${td} text-left font-normal`}>
-                    <span className="block text-base font-medium">{title}</span>
-                    {confirmed && title !== readAs ? (
-                      <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-ink-2">
-                        <Source>as written</Source> {readAs}
-                      </span>
-                    ) : (
-                      !confirmed && <Source className="mt-1">as written</Source>
-                    )}
-                    {m.alternatives?.length > 0 && (
-                      <span className="mt-1 block text-xs text-ink-2">Also written: {m.alternatives.join(', ')}</span>
-                    )}
-                    <WhatFor med={m} pick={picks[i]} />
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpen(isOpen ? null : i)}
-                      className="mt-1 inline-flex min-h-9 items-center gap-1 text-xs font-medium text-link underline underline-offset-4"
-                    >
-                      {isOpen ? 'Hide details' : 'Details'}
-                      <ChevronDown className={`size-3.5 ${isOpen ? 'rotate-180' : ''}`} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  </th>
+    <ol aria-label="Medicines on the prescription" className="divide-y divide-hairline rounded-card border border-hairline bg-card">
+      {medicines.map((m, i) => {
+        const readAs = m.read_as || m.name
+        const isOpen = open === i
+        // Only a confirmed match may be shown as the medicine's name; a guess stays in the dropdown.
+        const confirmed = m.match_status === 'matched' || m.match_status === 'known_brand'
+        const title = confirmed ? m.suggested_name || readAs : readAs
+        return (
+          <li key={`${readAs}-${i}`} className="p-4 sm:p-5">
+            <div className="flex gap-3">
+              <span
+                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-raised text-sm font-semibold tabular-nums text-ink-2"
+                aria-hidden="true"
+              >
+                {i + 1}
+              </span>
+              <div className="min-w-0 flex-1 space-y-3">
+                <div>
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                    <h3 className="text-lg font-semibold leading-snug">{title}</h3>
+                    <StatusBadge status={m.match_status} level={m.confidence_level} />
+                  </div>
+                  {confirmed && title !== readAs ? (
+                    <p className="mt-1 flex flex-wrap items-center gap-1 text-sm text-ink-2">
+                      <Source>as written</Source> {readAs}
+                    </p>
+                  ) : (
+                    !confirmed && <Source className="mt-1">as written</Source>
+                  )}
+                  {m.alternatives?.length > 0 && <p className="mt-1 text-sm text-ink-2">Also written: {m.alternatives.join(', ')}</p>}
+                  {m.in_ocr_text === false && <p className="mt-1 text-sm text-danger">Not found in the text that was read</p>}
+                </div>
+                <dl className="grid gap-x-4 gap-y-2 text-[15px] sm:grid-cols-[9rem_1fr]">
+                  {show('dosage') && (
+                    <>
+                      <dt className="text-sm text-ink-2">{HEADINGS.dosage}</dt>
+                      <dd>
+                        <HowToTake med={m} />
+                      </dd>
+                    </>
+                  )}
+                  <WhatForRow med={m} pick={picks[i]} />
                   {show('contents') && (
-                    <td className={td}>
-                      <Composition med={m} pick={picks[i]} onPick={(name) => onPick(i, name)} />
-                    </td>
+                    <>
+                      <dt className="text-sm text-ink-2">{HEADINGS.contents}</dt>
+                      <dd>
+                        <Composition med={m} pick={picks[i]} onPick={(name) => onPick(i, name)} />
+                      </dd>
+                    </>
                   )}
                   {show('strength') && (
-                    <td className={td}>
-                      <Strength med={m} />
-                    </td>
+                    <>
+                      <dt className="text-sm text-ink-2">{HEADINGS.strength}</dt>
+                      <dd>
+                        <Strength med={m} />
+                      </dd>
+                    </>
                   )}
-                  {show('dosage') && (
-                    <td className={td}>
-                      <HowToTake med={m} />
-                    </td>
-                  )}
-                  <td className={td}>
-                    <StatusBadge status={m.match_status} level={m.confidence_level} />
-                    {m.in_ocr_text === false && <p className="mt-1 text-xs text-danger">Not found in the text that was read</p>}
-                  </td>
-                </tr>
+                </dl>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpen(isOpen ? null : i)}
+                  className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-link"
+                >
+                  {isOpen ? 'Hide details' : 'More details · how we checked'}
+                  <ChevronDown className={`size-4 ${isOpen ? 'rotate-180' : ''}`} strokeWidth={1.75} aria-hidden="true" />
+                </button>
                 {isOpen && (
-                  <tr className="bg-raised">
-                    <td colSpan={columns.length} className="space-y-3 border-b border-hairline px-3 pb-4">
-                      <MedicineCodes med={m} />
-                      <ConfidenceFactors med={m} />
-                      {confirmed && (m.db_info || m.what_for) && <DbDetails med={m} />}
-                    </td>
-                  </tr>
+                  <div className="space-y-3">
+                    <MedicineCodes med={m} />
+                    <ConfidenceFactors med={m} />
+                    {confirmed && (m.db_info || m.what_for) && <DbDetails med={m} />}
+                  </div>
                 )}
-              </Fragment>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+              </div>
+            </div>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -340,7 +340,7 @@ function Result({ result, onReviewed }) {
             {result.review_status === 'reviewed' ? <Source>checked by you</Source> : <Source>draft, not yet checked</Source>}
           </p>
           <AllergyAlerts alerts={result.allergy_alerts} />
-          <h2 id="rx-answer" className="text-2xl font-medium tracking-tight">
+          <h2 id="rx-answer" className="text-2xl leading-snug font-semibold">
             {answer}
           </h2>
           {toCheck > 0 && (
@@ -350,6 +350,12 @@ function Result({ result, onReviewed }) {
           )}
           {meds.length > 0 ? (
             <>
+              <div className="flex items-baseline justify-between">
+                <p className="eyebrow">Identified</p>
+                <p className="text-sm text-ink-2 tabular-nums">
+                  {meds.length} medicine{meds.length === 1 ? '' : 's'}
+                </p>
+              </div>
               <MedicineTable
               medicines={meds}
               picks={picks}
@@ -399,7 +405,7 @@ function Result({ result, onReviewed }) {
             )}
             <Disclosure title="Text read from the photo" icon={Eye}>
               {lines.length ? (
-                <ol className="space-y-1 font-mono text-xs">
+                <ol className="space-y-1 tabular-nums text-xs">
                   {lines.map((l, i) => (
                     <li key={i} className={l.sent_to_ai ? '' : 'text-ink-3'}>
                       {l.text}
@@ -477,7 +483,7 @@ export default function Prescription() {
   )
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHead eyebrow="Tool · Prescription" sub="Find out which medicines a prescription lists, and what each one is for">
         Read a <Hand>prescription</Hand>
       </PageHead>
@@ -504,7 +510,7 @@ export default function Prescription() {
           {photoCard}
           <Card className="hidden lg:block">
             <CardBody>
-              <h2 className="text-lg font-medium">{loading ? 'Reading your prescription' : 'What you’ll get'}</h2>
+              <h2 className="text-lg font-semibold">{loading ? 'Reading your prescription' : 'What you’ll get'}</h2>
               {loading ? (
                 <div className="space-y-3" aria-hidden="true">
                   <div className="h-7 w-2/3 rounded-tag bg-raised" />

@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { analyzePrescription } from '@/api/client'
-import { RxIllustration } from '@/components/Decorations'
-import { HowItWorks, ResultTips, SafetyBanner } from '@/components/FeatureUI'
+import { SafetyBanner } from '@/components/FeatureUI'
 import { PhotoField } from '@/components/PhotoPicker'
 import { SpeakButton } from '@/components/SpeakButton'
 import { MedicineCard } from '@/components/prescription/MedicineCard'
@@ -13,14 +12,13 @@ import {
   Banner,
   Bullets,
   Card,
-  Disclaimer,
+  Eyebrow,
   Screen,
-  SectionHeading,
   SourceTag,
 } from '@/components/ui'
 import { addHistory } from '@/lib/history'
 import { Photo, photoFromParams } from '@/lib/photos'
-import { prescriptionSpeech } from '@/lib/spokenText'
+import { prescriptionKeep, prescriptionSpeech } from '@/lib/spokenText'
 import { useLocalSearchParams } from 'expo-router'
 import { MedicineItem, PrescriptionResult } from '@/types/api'
 
@@ -109,18 +107,6 @@ export default function PrescriptionScreen() {
       title="Prescription"
       subtitle="Photograph a prescription to see each medicine, its dose and what it’s for."
     >
-      {!result && !loading ? (
-        <HowItWorks
-          steps={[
-            { number: 1, icon: 'camera-outline', title: 'Take a photo' },
-            { number: 2, icon: 'scan-outline', title: 'We read each line' },
-            { number: 3, icon: 'medkit-outline', title: 'See each medicine' },
-          ]}
-        />
-      ) : null}
-
-      {!result && !loading ? <ResultTips tips={['Good light, no shadows', 'The whole page in frame']} /> : null}
-
       {!result && !loading ? <SafetyBanner /> : null}
 
       <Card>
@@ -130,17 +116,13 @@ export default function PrescriptionScreen() {
           onClear={clearPhoto}
           disabled={loading}
           fillCamera
-          emptyIllustration={<RxIllustration />}
-          emptyTitle="Add a prescription photo"
-          emptySubtitle="Take a photo or choose one from your gallery"
+          emptyTitle="Prescription photo"
         />
 
         {photo ? (
           <ActionButton
             label={loading ? 'Reading…' : 'Read prescription'}
             onPress={read}
-            icon="document-text-outline"
-            rightIcon="arrow-forward"
             disabled={!photo}
             loading={loading}
           />
@@ -174,11 +156,15 @@ export default function PrescriptionScreen() {
             tone={conflicts.length ? 'bad' : toCheck > 0 ? 'warn' : 'good'}
             footer={
               <View style={{ gap: 10 }}>
-                {unreadable ? null : <SpeakButton text={(lang) => prescriptionSpeech(result, NEEDS_CHECK, lang)} />}
-                <Disclaimer>
-                  A reading aid, not medical advice. Handwriting is often misread, so confirm every medicine and dose
-                  with your doctor or pharmacist.
-                </Disclaimer>
+                {unreadable ? null : <SpeakButton
+                    text={(lang) => prescriptionSpeech(result, NEEDS_CHECK, lang)}
+                    translate={{ keep: prescriptionKeep(result) }}
+                  />}
+                <Banner
+                  tone="warn"
+                  title="A reading aid, not medical advice."
+                  message="Handwriting is often misread, so confirm every medicine and dose with your doctor or pharmacist."
+                />
               </View>
             }
           />
@@ -201,7 +187,7 @@ export default function PrescriptionScreen() {
 
           {needsCheck.length > 0 ? (
             <View style={{ gap: 10 }}>
-              <SectionHeading hint={`${needsCheck.length}`}>Check these first</SectionHeading>
+              <Eyebrow right={`${needsCheck.length} ${needsCheck.length === 1 ? 'medicine' : 'medicines'}`}>Check these first</Eyebrow>
               {needsCheck.map((item, index) => (
                 <MedicineCard key={`check-${item.name}-${index}`} item={item} index={index} />
               ))}
@@ -210,7 +196,7 @@ export default function PrescriptionScreen() {
 
           {identified.length > 0 ? (
             <View style={{ gap: 10 }}>
-              <SectionHeading hint={`${identified.length}`}>Identified</SectionHeading>
+              <Eyebrow right={`${identified.length} ${identified.length === 1 ? 'medicine' : 'medicines'}`}>Identified</Eyebrow>
               {identified.map((item, index) => (
                 <MedicineCard key={`ok-${item.name}-${index}`} item={item} index={needsCheck.length + index} />
               ))}
@@ -221,7 +207,7 @@ export default function PrescriptionScreen() {
             <Card style={{ gap: 12 }}>
               {diagnoses.length ? (
                 <View style={{ gap: 6 }}>
-                  <Body muted>Diagnosis</Body>
+                  <Body muted style={{ fontSize: 13 }}>Diagnosis</Body>
                   {diagnoses.map((diagnosis, index) => (
                     <View key={index} style={{ gap: 2 }}>
                       <Body>{diagnosis.text}</Body>
@@ -233,7 +219,7 @@ export default function PrescriptionScreen() {
                 </View>
               ) : null}
               <View style={{ gap: 6 }}>
-                <Body muted>Allergies</Body>
+                <Body muted style={{ fontSize: 13 }}>Allergies</Body>
                 {allergyItems.length ? (
                   <Bullets items={allergyItems.map((allergy) => allergy.substance)} tone="warn" />
                 ) : allergyStatus === 'none_known' ? (

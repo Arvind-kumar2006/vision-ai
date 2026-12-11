@@ -18,15 +18,15 @@ function firstContentWord(words = []) {
 function ModelPicker({ value, onChange, disabled }) {
   return (
     <fieldset className="min-w-0" disabled={disabled}>
-      <legend className="mb-2 text-sm font-medium">Model</legend>
-      <div className="grid gap-2">
+      <legend className="eyebrow mb-2">Model</legend>
+      <div className="divide-y divide-hairline overflow-hidden rounded-card border border-hairline">
         {CAPTION_MODELS.map((m) => {
           const on = m.id === value
           return (
             <label
               key={m.id}
-              className={`flex cursor-pointer items-start gap-3 rounded-control border px-3 py-2.5 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${
-                on ? 'border-link bg-accent-soft' : 'border-hairline bg-card hover:bg-raised'
+              className={`flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 transition-colors duration-150 has-[:focus-visible]:outline-3 has-[:focus-visible]:-outline-offset-3 has-[:focus-visible]:outline-[var(--focus)] ${
+                on ? 'bg-accent-soft' : 'bg-card hover:bg-raised'
               } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
             >
               <input
@@ -35,11 +35,11 @@ function ModelPicker({ value, onChange, disabled }) {
                 value={m.id}
                 checked={on}
                 onChange={() => onChange(m.id)}
-                className="mt-1 size-4 accent-[var(--link)]"
+                className="size-5 shrink-0 accent-[var(--link)]"
               />
               <span className="grid">
-                <span className="text-sm font-medium">{m.name}</span>
-                <span className="text-xs text-ink-2">{m.hint}</span>
+                <span className="font-medium">{m.name}</span>
+                <span className="text-sm text-ink-2">{m.hint}</span>
               </span>
             </label>
           )
@@ -73,7 +73,7 @@ function WordChips({ words, active, onActive }) {
             type="button"
             aria-pressed={on}
             onClick={() => onActive(on ? -1 : i)}
-            className={`min-h-11 min-w-11 rounded-control border px-3 text-base transition-colors duration-150 ${
+            className={`min-h-11 min-w-11 rounded-full border px-4 text-[15px] transition-colors duration-150 ${
               on ? 'border-accent bg-accent font-medium text-on-accent' : 'border-control bg-card hover:bg-raised'
             }`}
           >
@@ -155,7 +155,7 @@ export default function Caption() {
   const caption = result?.caption ? result.caption.charAt(0).toUpperCase() + result.caption.slice(1) : ''
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHead eyebrow="Tool · Caption" sub="A one-line description of any photo, and where the model looked for each word">
         Caption a <Hand>photo</Hand>
       </PageHead>
@@ -178,7 +178,7 @@ export default function Caption() {
                 </span>
                 <span className="flex items-center gap-2">
                   Less
-                  <i className="block h-2 w-16 rounded-full bg-[linear-gradient(90deg,rgb(0_0_0/0.45),#ffd600_50%,#e63e11)]" aria-hidden="true" />
+                  <i className="block h-2 w-16 rounded-tag bg-[linear-gradient(90deg,rgb(0_0_0/0.45),#ffd600_50%,#e63e11)]" aria-hidden="true" />
                   More
                 </span>
               </div>
@@ -206,8 +206,8 @@ export default function Caption() {
           {result ? (
             <Card aria-labelledby="caption-answer">
               <CardBody>
-                <p className="text-sm text-ink-2">Caption by {modelName(usedModel)}</p>
-                <h2 id="caption-answer" className="text-2xl font-medium tracking-tight">
+                <p className="eyebrow">Caption · {modelName(usedModel)}</p>
+                <h2 id="caption-answer" className="text-2xl leading-snug font-semibold">
                   {caption}
                 </h2>
                 <div className="flex flex-wrap gap-2">
@@ -222,12 +222,12 @@ export default function Caption() {
                 </div>
                 {words.length > 0 && (
                   <div className="space-y-3 border-t border-hairline pt-4">
-                    <h3 className="font-medium">{heatmapLabel(usedModel)}</h3>
+                    <h3 className="font-semibold">{heatmapLabel(usedModel)}</h3>
                     <p className="text-sm text-ink-2">
                       Choose a word to see which parts of the photo the model paid attention to when it wrote it.
                       <span className="hidden sm:inline">
-                        {' '}Use <kbd className="rounded-tag border border-b-2 border-control px-1 font-mono text-xs">←</kbd>{' '}
-                        <kbd className="rounded-tag border border-b-2 border-control px-1 font-mono text-xs">→</kbd> to move between words.
+                        {' '}Use <kbd className="rounded-tag border border-b-2 border-control px-1 tabular-nums text-xs">←</kbd>{' '}
+                        <kbd className="rounded-tag border border-b-2 border-control px-1 tabular-nums text-xs">→</kbd> to move between words.
                       </span>
                     </p>
                     <WordChips words={words} active={active} onActive={setActive} />
@@ -242,7 +242,7 @@ export default function Caption() {
           ) : (
             <Card className="hidden lg:block">
               <CardBody>
-                <h2 className="text-lg font-medium">{loading ? 'Describing your photo' : 'What you’ll get'}</h2>
+                <h2 className="text-lg font-semibold">{loading ? 'Describing your photo' : 'What you’ll get'}</h2>
                 {loading ? (
                   <div className="space-y-3" aria-hidden="true">
                     <div className="h-7 w-3/4 rounded-tag bg-raised" />

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { MedicineCandidate, MedicineItem } from '@/types/api'
 import { statusLabel } from '@/lib/format'
-import { fonts } from '@/lib/theme'
+import { fonts, radii, tabular } from '@/lib/theme'
 import { useTheme } from '../ThemeProvider'
 import { DetailSection } from '../result/ResultParts'
 import { Badge, Body, Bullets, Card, KeyValue, SourceTag } from '../ui'
@@ -88,11 +88,25 @@ export function MedicineCard({ item, index }: { item: MedicineItem; index: numbe
 
   return (
     <Card style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            backgroundColor: theme.raised,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 1,
+          }}
+        >
+          <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: theme.ink2, ...tabular }}>
+            {`${index + 1}`}
+          </Text>
+        </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <SourceTag>{`${index + 1}`}</SourceTag>
-          <Body style={{ fontSize: 17, lineHeight: 23, fontWeight: '600' }}>{name}</Body>
-          {facts ? <Body muted>{facts}</Body> : null}
+          <Body style={{ fontSize: 18, lineHeight: 24, fontWeight: '600' }}>{name}</Body>
+          {facts ? <Body muted style={{ fontSize: 14 }}>{facts}</Body> : null}
         </View>
         <Badge label={notInPhoto ? 'Not in photo' : statusText} tone={notInPhoto ? 'bad' : toneFor(item)} />
       </View>
@@ -163,7 +177,7 @@ export function MedicineCard({ item, index }: { item: MedicineItem; index: numbe
                     minHeight: 44,
                     paddingHorizontal: 12,
                     paddingVertical: 8,
-                    borderRadius: 8,
+                    borderRadius: radii.control,
                     borderWidth: 1,
                     borderColor: active ? theme.accent : theme.control,
                     backgroundColor: active ? theme.accentSoft : theme.card,
@@ -261,7 +275,7 @@ export function MedicineCard({ item, index }: { item: MedicineItem; index: numbe
 function Label({ children }: { children: ReactNode }) {
   const { theme } = useTheme()
   return (
-    <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: theme.ink3, letterSpacing: 0.2 }}>
+    <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: theme.ink2, letterSpacing: 0.6, textTransform: 'uppercase' }}>
       {children}
     </Text>
   )

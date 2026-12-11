@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native'
 import { PlantCandidate } from '@/types/api'
 import { percent } from '@/lib/format'
+import { radii, tabular } from '@/lib/theme'
 import { useTheme } from '../ThemeProvider'
 import { Body, SourceTag } from '../ui'
 
@@ -32,7 +33,7 @@ export function CandidateList({
               minHeight: 48,
               paddingVertical: 10,
               paddingHorizontal: 8,
-              borderRadius: 8,
+              borderRadius: radii.control,
               backgroundColor: active ? theme.accentSoft : pressed ? theme.raised : 'transparent',
               borderWidth: 1,
               borderColor: active ? theme.accent : 'transparent',
@@ -44,7 +45,7 @@ export function CandidateList({
                 <Body muted>{candidate.common_names.slice(0, 3).join(', ')}</Body>
               ) : null}
             </View>
-            <Body muted>{percent(candidate.score)}</Body>
+            <Body muted style={tabular}>{percent(candidate.score)}</Body>
           </Pressable>
         )
       })}

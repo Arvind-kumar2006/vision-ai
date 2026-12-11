@@ -1,12 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { IBMPlexMono_400Regular, IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono'
-import {
-  IBMPlexSans_400Regular,
-  IBMPlexSans_500Medium,
-  IBMPlexSans_600SemiBold,
-  IBMPlexSans_700Bold,
-} from '@expo-google-fonts/ibm-plex-sans'
-import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -17,7 +9,7 @@ import { ThemeProvider, useTheme } from '@/components/ThemeProvider'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { palettes } from '@/lib/theme'
 
-// Keep the native (brand-blue) splash up until the JS intro has drawn its first frame.
+// Keep the native (petrol) splash up until the JS intro has drawn its first frame.
 SplashScreen.preventAutoHideAsync().catch(() => {})
 
 /** How long the branded intro stays before the Home screen opens. */
@@ -49,15 +41,10 @@ function Intro() {
           style={{
             width: 92,
             height: 92,
-            borderRadius: 28,
+            borderRadius: 10,
             backgroundColor: '#ffffff',
             alignItems: 'center',
             justifyContent: 'center',
-            shadowColor: '#000000',
-            shadowOpacity: 0.18,
-            shadowRadius: 18,
-            shadowOffset: { width: 0, height: 8 },
-            elevation: 8,
           }}
         >
           <Ionicons name="scan-outline" size={52} color={BRAND} />
@@ -66,8 +53,8 @@ function Intro() {
           </View>
         </View>
         <View style={{ alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 34, fontWeight: '700', color: '#ffffff', letterSpacing: 0.5 }}>Pehchaan</Text>
-          <Text style={{ fontSize: 15, color: '#ffffff', opacity: 0.92, textAlign: 'center' }}>
+          <Text style={{ fontFamily: 'Inter', fontSize: 30, fontWeight: '600', color: '#ffffff' }}>Pehchaan</Text>
+          <Text style={{ fontFamily: 'Inter', fontSize: 15, color: '#ffffff', opacity: 0.92, textAlign: 'center' }}>
             See, read and understand any photo
           </Text>
         </View>
@@ -112,25 +99,13 @@ function AppStack() {
 }
 
 export default function RootLayout() {
-  const [, error] = useFonts([
-    IBMPlexSans_400Regular,
-    IBMPlexSans_500Medium,
-    IBMPlexSans_600SemiBold,
-    IBMPlexSans_700Bold,
-    IBMPlexMono_400Regular,
-    IBMPlexMono_500Medium,
-  ])
   const [introDone, setIntroDone] = useState(false)
 
   useEffect(() => {
-    // Always move on within a second, whether or not the fonts have arrived.
+    // Inter is linked natively (app.json); just show the short intro.
     const timer = setTimeout(() => setIntroDone(true), INTRO_MS)
     return () => clearTimeout(timer)
   }, [])
-
-  useEffect(() => {
-    if (error) console.warn('Fonts failed to load, using the system font:', error.message)
-  }, [error])
 
   if (!introDone) return <Intro />
 

@@ -1,13 +1,41 @@
+import Ionicons from '@expo/vector-icons/Ionicons'
 import Constants from 'expo-constants'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Switch, Text, View } from 'react-native'
+import { Alert, Pressable, Switch, Text, View } from 'react-native'
+import { ListCard } from '@/components/FeatureGrid'
 import { Avatar } from '@/components/ProfileButton'
 import { useTheme } from '@/components/ThemeProvider'
-import { Body, Button, Card, Screen, SectionHeading } from '@/components/ui'
+import { Body, Button, Eyebrow, Screen } from '@/components/ui'
 import { useAuth } from '@/lib/auth'
 import { clearHistory, getSettings, setSettings } from '@/lib/history'
 import { fonts } from '@/lib/theme'
+
+type IconName = keyof typeof Ionicons.glyphMap
+
+/** One tappable row inside a ListCard: icon, label, optional chevron. */
+function Row({ icon, label, onPress, danger, chevron }: { icon: IconName; label: string; onPress: () => void; danger?: boolean; chevron?: boolean }) {
+  const { theme } = useTheme()
+  const color = danger ? theme.danger : theme.ink
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        minHeight: 56,
+        paddingHorizontal: 16,
+        backgroundColor: pressed ? theme.raised : 'transparent',
+      })}
+    >
+      <Ionicons name={icon} size={20} color={danger ? theme.danger : theme.ink2} />
+      <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 16, fontWeight: '500', color }}>{label}</Text>
+      {chevron ? <Ionicons name="chevron-forward" size={18} color={theme.ink3} /> : null}
+    </Pressable>
+  )
+}
 
 export default function ProfileScreen() {
   const { theme } = useTheme()
@@ -29,37 +57,30 @@ export default function ProfileScreen() {
 
   return (
     <Screen title="Profile">
-      <Card>
-        <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}>
-          <Avatar size={80} />
-          {signedIn ? (
-            <>
-              <Text style={{ fontFamily: fonts.sans, fontSize: 18, fontWeight: '600', color: theme.ink }}>
-                {name || 'Your account'}
-              </Text>
-              {email ? <Body muted>{email}</Body> : null}
-            </>
-          ) : (
-            <>
-              <Text style={{ fontFamily: fonts.sans, fontSize: 18, fontWeight: '600', color: theme.ink }}>Guest</Text>
-              <Body muted>Log in to see your name here.</Body>
-            </>
-          )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <Avatar size={60} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 18, fontWeight: '600', color: theme.ink }}>
+            {signedIn ? name || 'Your account' : 'Guest'}
+          </Text>
+          {signedIn ? (email ? <Body muted>{email}</Body> : null) : <Body muted>Log in to see your name here.</Body>}
         </View>
-      </Card>
+      </View>
 
       {signedIn ? (
         <View style={{ gap: 12 }}>
-          <SectionHeading>Account</SectionHeading>
-          <Button
-            label="Change password"
-            icon="key-outline"
-            variant="secondary"
-            onPress={() =>
-              Alert.alert('Coming soon', 'Changing your password from the app isn’t ready yet. Your password has not been changed.')
-            }
-          />
-          <Button label="Log out" icon="log-out-outline" variant="secondary" onPress={confirmLogout} />
+          <Eyebrow>Account</Eyebrow>
+          <ListCard>
+            <Row
+              icon="key-outline"
+              label="Change password"
+              chevron
+              onPress={() =>
+                Alert.alert('Coming soon', 'Changing your password from the app isn’t ready yet. Your password has not been changed.')
+              }
+            />
+            <Row icon="log-out-outline" label="Log out" onPress={confirmLogout} />
+          </ListCard>
         </View>
       ) : (
         <View style={{ gap: 12 }}>
@@ -69,14 +90,14 @@ export default function ProfileScreen() {
       )}
 
       <View style={{ gap: 12 }}>
-        <SectionHeading>History</SectionHeading>
-        <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Eyebrow>History</Eyebrow>
+        <ListCard>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: theme.ink }}>
-                Save prescriptions
+              <Text style={{ fontFamily: fonts.sans, fontSize: 16, fontWeight: '500', color: theme.ink }}>Save prescriptions</Text>
+              <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: theme.ink2 }}>
+                Turn off to keep prescription scans out of history.
               </Text>
-              <Body muted>Turn off to keep prescription scans out of history.</Body>
             </View>
             <Switch
               accessibilityLabel="Save prescriptions in history"
@@ -85,15 +106,20 @@ export default function ProfileScreen() {
               trackColor={{ true: theme.accent, false: theme.control }}
             />
           </View>
-        </Card>
-        <Button label="Clear history" icon="trash-outline" variant="danger" onPress={confirmClear} />
+          <Row icon="trash-outline" label="Clear history" danger onPress={confirmClear} />
+        </ListCard>
       </View>
 
       <View style={{ gap: 12 }}>
-        <SectionHeading>Privacy</SectionHeading>
-        <Card>
-          <Body muted>Your account holds your name, email and scan history, so your scans show on any phone you log in on. Photos stay on the phone that took them.</Body>
-        </Card>
+        <Eyebrow>Privacy</Eyebrow>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Ionicons name="shield-outline" size={20} color={theme.ink2} style={{ marginTop: 1 }} />
+          <View style={{ flex: 1 }}>
+            <Body muted>
+              Your account holds your name, email and scan history, so your scans show on any phone you log in on. Photos stay on the phone that took them.
+            </Body>
+          </View>
+        </View>
       </View>
 
       <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: theme.ink3, textAlign: 'center' }}>

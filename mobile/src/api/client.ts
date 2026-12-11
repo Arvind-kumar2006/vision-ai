@@ -217,6 +217,25 @@ export function getPlantUses(
   })
 }
 
+// --- read aloud (/api/speech) ---
+// English read-aloud text in Hindi or Kannada. `keep` lists terms (medicine names, strengths) that must stay as
+// they are. If the server can't translate safely it returns the English text with lang 'en'.
+export function translateForSpeech(
+  text: string,
+  lang: string,
+  keep: string[] = [],
+): Promise<{ text: string; lang: string }> {
+  return request<{ text: string; lang: string }>(
+    '/speech/translate',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, lang, keep }),
+    },
+    30000,
+  )
+}
+
 // --- accounts (/api/auth) ---
 function authPost<T>(path: string, body: unknown, token?: string): Promise<T> {
   return request<T>(

@@ -163,3 +163,16 @@ export function plantSpeech(
     s.disclaimer,
   ])
 }
+
+// Terms the Hindi/Kannada translation must leave exactly as they are, so a medicine or product is still said
+// by the name printed on the strip or pack.
+export function prescriptionKeep(result: PrescriptionResult): string[] {
+  const medicines = (result.medicines ?? []).filter((item) => !item.removed)
+  return medicines.flatMap((item) => [item.suggested_name || item.read_as || item.name, item.strength ?? ''])
+    .concat((result.allergy_alerts ?? []).map((alert) => alert.medicine))
+    .filter(Boolean)
+}
+
+export function productKeep(result: ProductLabelResult): string[] {
+  return result.product_name ? [result.product_name] : []
+}

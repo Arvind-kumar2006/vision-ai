@@ -1,4 +1,4 @@
-import { Camera, FolderOpen, RefreshCw, X } from 'lucide-react'
+import { Camera, FolderOpen, Image as ImageIcon, RefreshCw, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from './ui'
 
@@ -31,53 +31,63 @@ export default function PhotoPicker({ hasPhoto, onFile, onClear, children, disab
   if (hasPhoto) {
     return (
       <div className="space-y-3">
-        <div className="overflow-hidden rounded-card border border-hairline bg-raised">{children}</div>
-        <div className="flex gap-2">
-          <Button className="flex-1" onClick={() => inputRef.current?.click()} disabled={disabled}>
-            <RefreshCw className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            Change
-          </Button>
-          <Button className="flex-1" onClick={onClear} disabled={disabled}>
-            <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            Remove
-          </Button>
+        <div className="relative overflow-hidden rounded-media bg-raised">
+          {children}
+          <button
+            type="button"
+            onClick={onClear}
+            disabled={disabled}
+            aria-label="Remove photo"
+            className="absolute top-2 right-2 grid size-10 place-items-center rounded-control bg-ink/70 text-white transition-colors duration-150 hover:bg-ink disabled:opacity-50"
+          >
+            <X className="size-5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
         </div>
+        <Button className="w-full" onClick={() => inputRef.current?.click()} disabled={disabled}>
+          <RefreshCw strokeWidth={1.75} aria-hidden="true" />
+          Change photo
+        </Button>
         {input}
       </div>
     )
   }
 
   return (
-    <div
-      onDragOver={(e) => {
-        e.preventDefault()
-        setDragging(true)
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(e) => {
-        e.preventDefault()
-        setDragging(false)
-        pick(e.dataTransfer.files)
-      }}
-      className={`grid justify-items-center gap-4 rounded-card border-2 border-dashed px-5 py-10 text-center transition-colors duration-150 sm:py-14 ${
-        dragging ? 'border-link bg-accent-soft' : 'border-accent bg-accent-soft/40'
-      }`}
-    >
-      <span className="grid size-16 place-items-center rounded-full bg-accent text-on-accent shadow-peach">
-        <Camera className="size-7" strokeWidth={1.75} aria-hidden="true" />
-      </span>
-      <p className="text-xl font-semibold">Drop a photo here</p>
-      <div className="flex flex-wrap justify-center gap-3">
-        <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={disabled}>
-          <Camera className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-          {label}
+    <div className="space-y-3">
+      <div
+        onDragOver={(e) => {
+          e.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setDragging(false)
+          pick(e.dataTransfer.files)
+        }}
+        className={`grid min-h-52 place-items-center content-center gap-2 rounded-media border border-dashed px-5 py-8 text-center transition-colors duration-150 sm:min-h-64 ${
+          dragging ? 'border-accent bg-accent-soft' : 'border-control bg-raised'
+        }`}
+      >
+        <ImageIcon className="size-7 text-ink-3" strokeWidth={1.75} aria-hidden="true" />
+        <p className="text-ink-2">
+          <span className="hidden sm:inline">Drop a photo here</span>
+          <span className="sm:hidden">No photo yet</span>
+        </p>
+        <p className="text-xs text-ink-3">
+          JPG, PNG or WebP · <span className="whitespace-nowrap">up to 10 MB</span>
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Button onClick={() => inputRef.current?.click()} disabled={disabled}>
+          <FolderOpen strokeWidth={1.75} aria-hidden="true" />
+          Gallery
         </Button>
-        <Button className="hidden sm:inline-flex" onClick={() => inputRef.current?.click()} disabled={disabled}>
-          <FolderOpen className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-          Choose a file
+        <Button onClick={() => inputRef.current?.click()} disabled={disabled} aria-label={label}>
+          <Camera strokeWidth={1.75} aria-hidden="true" />
+          Take a photo
         </Button>
       </div>
-      <p className="font-mono text-xs uppercase tracking-[0.08em] text-ink-3">JPG, PNG or WebP · <span className="whitespace-nowrap">up to 10 MB</span></p>
       {input}
     </div>
   )

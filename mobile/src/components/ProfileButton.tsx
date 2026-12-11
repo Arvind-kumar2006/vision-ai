@@ -28,7 +28,7 @@ export function Avatar({ size = 48 }: { size?: number }) {
       }}
     >
       {letters ? (
-        <Text style={{ fontFamily: fonts.sans, fontSize: size * 0.38, fontWeight: '700', color: theme.onAccent }}>
+        <Text style={{ fontFamily: fonts.sans, fontSize: size * 0.38, fontWeight: '600', color: theme.onAccent }}>
           {letters}
         </Text>
       ) : (
@@ -48,7 +48,7 @@ export function ProfileButton() {
       onPress={() => router.push('/profile')}
       style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
     >
-      <Avatar size={48} />
+      <Avatar size={40} />
     </Pressable>
   )
 }

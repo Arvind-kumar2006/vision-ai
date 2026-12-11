@@ -17,7 +17,7 @@ function Chip({ a, kind }) {
   return (
     // Focusable, so keyboard users get the same "found …" explanation as the hover title.
     <li>
-      <span tabIndex={0} title={why} className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium ${cls}`}>
+      <span tabIndex={0} title={why} className={`inline-flex min-h-[22px] items-center gap-1.5 rounded-tag border px-2 py-0.5 text-sm font-medium ${cls}`}>
         <Icon className="size-4" strokeWidth={2} aria-hidden="true" />
         {a.label}
         <span className="sr-only">. {why}</span>
@@ -36,7 +36,7 @@ export default function Allergens({ allergens }) {
   return (
     <Card aria-labelledby="allergens-h">
       <CardBody>
-        <h2 id="allergens-h" className="text-lg font-medium">
+        <h2 id="allergens-h" className="text-lg font-semibold">
           Allergens
         </h2>
         {found ? (

@@ -1,9 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useEffect, useRef, useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import { getProductExplanation, interpretProductLabel } from '@/api/client'
-import { JarIllustration, MiniNutritionLabel } from '@/components/Decorations'
-import { HowItWorks, SafetyBanner } from '@/components/FeatureUI'
+import { SafetyBanner } from '@/components/FeatureUI'
 import { PhotoField } from '@/components/PhotoPicker'
 import { SpeakButton } from '@/components/SpeakButton'
 import {
@@ -16,10 +14,10 @@ import {
 import { LoadingResult, ResultError } from '@/components/result/ResultParts'
 import { ActionButton, Banner, Card, Screen } from '@/components/ui'
 import { useTheme } from '@/components/ThemeProvider'
-import { fonts } from '@/lib/theme'
+import { fonts, radii } from '@/lib/theme'
 import { addHistory, updateHistoryResult } from '@/lib/history'
 import { Photo, photoFromParams } from '@/lib/photos'
-import { productLabelSpeech } from '@/lib/spokenText'
+import { productKeep, productLabelSpeech } from '@/lib/spokenText'
 import { useLocalSearchParams } from 'expo-router'
 import { AiScore, ProductLabelResult } from '@/types/api'
 
@@ -135,39 +133,10 @@ export default function ProductLabelScreen() {
 
   return (
     <Screen
-      title="Product Label"
+      title="Food label"
       subtitle="Photograph a food pack to see its health score, allergens and what’s inside."
     >
-      {!ok && !loading ? (
-        <>
-          <View
-            style={{
-              backgroundColor: theme.raised,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: theme.hairline,
-              padding: 14,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 12,
-            }}
-          >
-            <Ionicons name="bulb-outline" size={20} color={theme.ink3} />
-            <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 13, color: theme.ink2, lineHeight: 19 }}>
-              Best results: the nutrition table and ingredient list, flat and in focus.
-            </Text>
-            <MiniNutritionLabel />
-          </View>
-          <HowItWorks
-            steps={[
-              { number: 1, icon: 'camera-outline', title: 'Photograph the label' },
-              { number: 2, icon: 'scan-outline', title: 'We read the values and ingredients' },
-              { number: 3, icon: 'document-text-outline', title: 'See the score, allergens and flags' },
-            ]}
-          />
-          <SafetyBanner />
-        </>
-      ) : null}
+      {!ok && !loading ? <SafetyBanner /> : null}
 
       <Card>
         <PhotoField
@@ -176,9 +145,7 @@ export default function ProductLabelScreen() {
           onClear={() => { setPhoto(null); setResult(null); setError(null) }}
           disabled={loading}
           fillCamera
-          emptyIllustration={<JarIllustration />}
-          emptyTitle="Add a label photo"
-          emptySubtitle="Nutrition table, ingredients, or both"
+          emptyTitle="Label photo"
         />
 
         {photo ? (
@@ -195,14 +162,14 @@ export default function ProductLabelScreen() {
               placeholderTextColor={theme.ink3}
               accessibilityLabel="Product name"
               style={{
-                minHeight: 46,
-                borderRadius: 10,
+                minHeight: 48,
+                borderRadius: radii.control,
                 borderWidth: 1,
                 borderColor: theme.control,
                 backgroundColor: theme.card,
                 paddingHorizontal: 14,
                 fontFamily: fonts.sans,
-                fontSize: 14,
+                fontSize: 15,
                 color: theme.ink,
               }}
             />
@@ -213,8 +180,6 @@ export default function ProductLabelScreen() {
           <ActionButton
             label={loading ? 'Reading label…' : 'Check this label'}
             onPress={check}
-            icon="barcode-outline"
-            rightIcon="arrow-forward"
             disabled={!photo}
             loading={loading}
           />
@@ -232,7 +197,12 @@ export default function ProductLabelScreen() {
             result={result}
             aiScore={aiScore}
             scoring={explanationLoading}
-            footer={<SpeakButton text={(lang) => productLabelSpeech(result, aiScore, explanation, lang)} />}
+            footer={
+              <SpeakButton
+                text={(lang) => productLabelSpeech(result, aiScore, explanation, lang)}
+                translate={{ keep: productKeep(result) }}
+              />
+            }
           />
 
           {readNotes.length ? (

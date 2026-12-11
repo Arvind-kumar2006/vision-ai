@@ -3,7 +3,7 @@ import { Tabs } from 'expo-router'
 import { type GestureResponderEvent, Pressable, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@/components/ThemeProvider'
-import { fonts } from '@/lib/theme'
+import { fonts, radii } from '@/lib/theme'
 
 /** The two props the Scan button needs from the tab bar. */
 type TabButtonProps = {
@@ -11,49 +11,39 @@ type TabButtonProps = {
   accessibilityState?: { selected?: boolean }
 }
 
-/** The middle Scan button: a raised brand-blue circle that sits above the bar. */
+/** The middle Scan button: a flat petrol pill that sits in line with the other tabs. */
 function ScanButton({ onPress, accessibilityState }: TabButtonProps) {
   const { theme } = useTheme()
   const focused = accessibilityState?.selected
-  const SCAN = theme.accent
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Scan"
       accessibilityState={accessibilityState}
       onPress={onPress}
-      style={{ flex: 1, alignItems: 'center' }}
+      style={{ flex: 1, alignItems: 'center', paddingTop: 2 }}
     >
       {({ pressed }) => (
         <>
           <View
             style={{
-              marginTop: -26,
-              width: 64,
-              height: 64,
-              borderRadius: 32,
-              backgroundColor: SCAN,
-              borderWidth: 4,
-              borderColor: theme.card,
+              width: 52,
+              height: 34,
+              borderRadius: radii.control,
+              backgroundColor: pressed ? theme.accentHover : theme.accent,
               alignItems: 'center',
               justifyContent: 'center',
-              shadowColor: SCAN,
-              shadowOpacity: 0.35,
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: 5 },
-              elevation: 8,
-              transform: [{ scale: pressed ? 0.94 : 1 }],
             }}
           >
-            <Ionicons name="camera" size={28} color={theme.onAccent} />
+            <Ionicons name="camera-outline" size={20} color={theme.onAccent} />
           </View>
           <Text
             style={{
-              marginTop: 2,
+              marginTop: 4,
               fontFamily: fonts.sans,
-              fontSize: 11,
-              fontWeight: '700',
-              color: focused ? SCAN : theme.ink3,
+              fontSize: 12,
+              fontWeight: '500',
+              color: focused ? theme.accent : theme.ink2,
             }}
           >
             Scan
@@ -73,12 +63,14 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.accent,
-        tabBarInactiveTintColor: theme.ink3,
+        tabBarInactiveTintColor: theme.ink2,
         tabBarLabelStyle: { fontFamily: fonts.sans, fontSize: 12, fontWeight: '600' },
         tabBarStyle: {
           backgroundColor: theme.card,
           borderTopColor: theme.hairline,
-          height: 64 + insets.bottom,
+          height: 66 + insets.bottom,
+          elevation: 0,
+          shadowOpacity: 0,
           paddingTop: 8,
           paddingBottom: Math.max(insets.bottom, 6),
         },

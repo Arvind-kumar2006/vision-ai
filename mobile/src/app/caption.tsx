@@ -1,13 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import * as Clipboard from 'expo-clipboard'
 import { useEffect, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { captionImage, getHealth } from '@/api/client'
 import { AttentionImage, HeatmapLegend } from '@/components/AttentionImage'
-import { QuickTipBanner } from '@/components/FeatureUI'
 import { PhotoField } from '@/components/PhotoPicker'
 import { DetailSection, LoadingResult, ResultError, ResultSummary } from '@/components/result/ResultParts'
-import { ActionButton, Badge, Body, Card, Disclaimer, KeyValue, Screen } from '@/components/ui'
+import { ActionButton, Badge, Body, Card, Disclaimer, Eyebrow, KeyValue, Screen } from '@/components/ui'
 import { SpeakButton } from '@/components/SpeakButton'
 import { useTheme } from '@/components/ThemeProvider'
 import { CAPTION_MODELS, HEATMAP_LABEL, modelName } from '@/lib/captionModels'
@@ -16,7 +14,7 @@ import { captionSpeech } from '@/lib/spokenText'
 import { addHistory } from '@/lib/history'
 import { Photo, photoFromParams } from '@/lib/photos'
 import { useLocalSearchParams } from 'expo-router'
-import { fonts } from '@/lib/theme'
+import { fonts, radii } from '@/lib/theme'
 import { CaptionResponse } from '@/types/api'
 
 const STOP_WORDS = new Set(['a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'with', 'and', 'is', 'are'])
@@ -30,6 +28,12 @@ const CAPTION_STEPS = [
 function firstContentWord(words: string[] = []): number {
   const index = words.findIndex((word) => !STOP_WORDS.has(word.toLowerCase()))
   return index >= 0 ? index : words.length ? 0 : -1
+}
+
+function formatSaved(date: Date): string {
+  const day = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  return `${day}, ${time}`
 }
 
 const MODEL_CONFIGS: Record<string, { subtitle: string; recommended?: boolean }> = {
@@ -47,6 +51,7 @@ export default function CaptionScreen() {
   const [active, setActive] = useState(-1)
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -74,6 +79,7 @@ export default function CaptionScreen() {
     setError(null)
     setResult(null)
     setCopied(false)
+    setSavedAt(null)
     try {
       const data = await captionImage(photo, model)
       setResult(data)
@@ -85,6 +91,7 @@ export default function CaptionScreen() {
         result: { caption: data.caption, model: data.model, words: data.words },
         searchText: modelName(data.model),
       })
+      setSavedAt(new Date())
       setActive(firstContentWord(data.words))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The photo couldn’t be described. Please try again.')
@@ -102,12 +109,8 @@ export default function CaptionScreen() {
   return (
     <Screen
       title="Caption"
-      subtitle="Get a one-line description of any photo."
+      subtitle="Describe any photo in one line."
     >
-      {!result && !loading ? (
-        <QuickTipBanner tip="Use clear photos for more accurate and detailed captions." />
-      ) : null}
-
       <Card>
         <AttentionImage
           photo={photo}
@@ -129,18 +132,18 @@ export default function CaptionScreen() {
           disabled={loading}
         />
 
-        {/* Model Selection Row */}
-        <View style={{ gap: 8, marginTop: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: theme.ink }}>
-                Model
-              </Text>
-            </View>
-            <Ionicons name="information-circle-outline" size={18} color={theme.ink3} />
-          </View>
-
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ gap: 8 }}>
+          <Eyebrow>Model</Eyebrow>
+          <View
+            accessibilityRole="radiogroup"
+            style={{
+              flexDirection: 'row',
+              padding: 3,
+              gap: 3,
+              borderRadius: radii.control,
+              backgroundColor: theme.raised,
+            }}
+          >
             {CAPTION_MODELS.map((item) => {
               // "not_loaded" just means the server loads this model on first use, so it stays selectable.
               const unavailable = availability[item.id] === 'unavailable'
@@ -155,50 +158,26 @@ export default function CaptionScreen() {
                   accessibilityState={{ selected, disabled: loading || Boolean(unavailable) }}
                   disabled={loading || Boolean(unavailable)}
                   onPress={() => { setModel(item.id); setResult(null) }}
-                  style={({ pressed }) => [
+                  style={[
                     {
                       flex: 1,
-                      padding: 10,
-                      paddingTop: config?.recommended ? 14 : 10,
-                      borderRadius: 12,
+                      minHeight: 44,
+                      paddingVertical: 6,
+                      paddingHorizontal: 8,
+                      borderRadius: radii.control - 2,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: selected ? theme.card : 'transparent',
                       borderWidth: 1,
-                      borderColor: selected ? theme.accent : theme.control,
-                      backgroundColor: selected ? theme.accentSoft : pressed ? theme.raised : theme.card,
-                      gap: 4,
+                      borderColor: selected ? theme.hairline : 'transparent',
                     },
                     unavailable && { opacity: 0.5 },
                   ]}
                 >
-                  {config?.recommended ? (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: -9,
-                        alignSelf: 'center',
-                        backgroundColor: theme.accentSoft,
-                        paddingHorizontal: 6,
-                        paddingVertical: 1,
-                        borderRadius: 8,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 2,
-                      }}
-                    >
-                      <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: theme.accent }}>Recommended</Text>
-                    </View>
-                  ) : null}
-                  <Ionicons
-                    name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={18}
-                    color={selected ? theme.accent : theme.control}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    style={{ fontFamily: fonts.sans, fontSize: 13, fontWeight: '600', color: theme.ink }}
-                  >
+                  <Text numberOfLines={1} style={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: selected ? theme.ink : theme.ink2 }}>
                     {item.name}
                   </Text>
-                  <Text numberOfLines={1} style={{ fontFamily: fonts.sans, fontSize: 12, color: theme.ink3 }}>
+                  <Text numberOfLines={1} style={{ fontFamily: fonts.sans, fontSize: 12, color: theme.ink2 }}>
                     {unavailable ? 'Unavailable' : config?.subtitle ?? item.hint}
                   </Text>
                 </Pressable>
@@ -207,15 +186,12 @@ export default function CaptionScreen() {
           </View>
         </View>
 
-        {/* Generate Caption Primary Button */}
         <ActionButton
-          label={loading ? 'Writing caption…' : 'Write caption'}
+          label={loading ? 'Describing…' : 'Describe photo'}
           onPress={describe}
-          icon="create-outline"
           disabled={!photo}
           loading={loading}
         />
-
       </Card>
 
       {loading ? <LoadingResult steps={CAPTION_STEPS} title="Writing a caption…" /> : null}
@@ -224,20 +200,19 @@ export default function CaptionScreen() {
       {result ? (
         <>
           <ResultSummary
-            eyebrow="Caption ready"
+            eyebrow="Caption"
             title={capitalize(result.caption)}
-            subtitle="A short description written by the AI."
-            badges={[{ label: modelName(result.model), tone: 'accent' }]}
+            meta={savedAt ? `Saved to history · ${formatSaved(savedAt)}` : `Written by ${modelName(result.model)}`}
             action={{
               label: copied ? 'Copied' : 'Copy caption',
               onPress: copy,
               icon: copied ? 'checkmark' : 'copy-outline',
             }}
-            footer={<SpeakButton text={(lang) => captionSpeech(result.caption, lang)} />}
+            footer={<SpeakButton text={(lang) => captionSpeech(result.caption, lang)} translate={{}} />}
           />
 
+          <Eyebrow>Where the model looked</Eyebrow>
           <Card style={{ gap: 10 }}>
-            <Text style={{ fontFamily: fonts.sans, fontSize: 16, fontWeight: '600', color: theme.ink }}>Where the model looked</Text>
             {words.length > 0 ? (
               <View style={{ gap: 10 }}>
                 <Body muted>Tap a word to highlight where the model looked in the photo above.</Body>
@@ -255,7 +230,7 @@ export default function CaptionScreen() {
                           style={({ pressed }) => ({
                             minHeight: 44,
                             paddingHorizontal: 12,
-                            borderRadius: 10,
+                            borderRadius: radii.control,
                             alignItems: 'center',
                             justifyContent: 'center',
                             backgroundColor: selected ? theme.accent : pressed ? theme.raised : theme.card,
@@ -278,7 +253,7 @@ export default function CaptionScreen() {
             )}
           </Card>
 
-          <DetailSection title="More details" hint="model, grid" icon="information-circle-outline">
+          <DetailSection title="More details · how it works" hint="model, grid" icon="information-circle-outline">
             <KeyValue label="Model" value={modelName(result.model)} />
             <KeyValue
               label="Attention grid"

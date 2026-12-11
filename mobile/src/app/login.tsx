@@ -1,7 +1,7 @@
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { AuthField } from '@/components/AuthField'
-import { AuthLayout, OrDivider, TextLink } from '@/components/AuthLayout'
+import { AuthLayout } from '@/components/AuthLayout'
 import { Banner, Button } from '@/components/ui'
 import { isEmail, useAuth } from '@/lib/auth'
 
@@ -31,7 +31,13 @@ export default function LoginScreen() {
   }
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Log in to your account">
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Log in to your account"
+      footerText="New to Pehchaan?"
+      footerLink="Create account"
+      onFooterPress={() => router.replace('/signup')}
+    >
       {error ? <Banner title="Could not log in" message={error} tone="bad" /> : null}
       <AuthField
         label="Email"
@@ -46,6 +52,7 @@ export default function LoginScreen() {
       />
       <AuthField
         label="Password"
+        action={{ label: 'Forgot password?', onPress: () => router.push('/forgot-password') }}
         value={password}
         onChangeText={(v) => { setPassword(v); if (fieldErrors.password) setFieldErrors((e) => ({ ...e, password: undefined })) }}
         error={fieldErrors.password}
@@ -57,10 +64,7 @@ export default function LoginScreen() {
         returnKeyType="go"
         onSubmitEditing={submit}
       />
-      <TextLink label="Forgot password?" onPress={() => router.push('/forgot-password')} />
       <Button label="Log in" variant="primary" loading={busy} disabled={busy} onPress={submit} />
-      <OrDivider />
-      <Button label="Create an account" variant="secondary" onPress={() => router.replace('/signup')} />
     </AuthLayout>
   )
 }

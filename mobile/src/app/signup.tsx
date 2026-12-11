@@ -38,10 +38,11 @@ export default function SignupScreen() {
   return (
     <AuthLayout
       title="Create your account"
-      subtitle="It takes less than a minute"
+      subtitle="Your scan history stays on this phone. The account only keeps your name and email."
       footerText="Already have an account?"
       footerLink="Log in"
       onFooterPress={() => router.replace('/login')}
+      onBack={() => router.replace('/login')}
     >
       {error ? <Banner title="Could not sign up" message={error} tone="bad" /> : null}
       <AuthField
@@ -70,7 +71,7 @@ export default function SignupScreen() {
         value={password}
         onChangeText={(v) => { setPassword(v); clear('password') }}
         error={fieldErrors.password}
-        placeholder="Choose a password"
+        placeholder="Create a password"
         hint={`At least ${MIN_PASSWORD} characters`}
         secureTextEntry
         autoCapitalize="none"

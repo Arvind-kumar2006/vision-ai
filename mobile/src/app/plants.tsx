@@ -1,9 +1,6 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { identifyPlant } from '@/api/client'
-import { MortarIllustration } from '@/components/Decorations'
-import { QuickTipBanner } from '@/components/FeatureUI'
 import { PhotoStrip } from '@/components/PhotoPicker'
 import { SpeakButton } from '@/components/SpeakButton'
 import { CandidateList } from '@/components/plant/CandidateList'
@@ -17,8 +14,8 @@ import {
   Button,
   Card,
   ConfidenceBar,
+  Eyebrow,
   Screen,
-  SourceTag,
 } from '@/components/ui'
 import { usePlantUses } from '@/hooks/usePlantUses'
 import { addHistory } from '@/lib/history'
@@ -26,7 +23,7 @@ import { Photo, photoFromParams } from '@/lib/photos'
 import { useLocalSearchParams } from 'expo-router'
 import { LANGS, PlantLang, strings } from '@/lib/plantStrings'
 import { plantSpeech } from '@/lib/spokenText'
-import { fonts } from '@/lib/theme'
+import { fonts, radii, tabular } from '@/lib/theme'
 import { PlantCandidate, PlantResult } from '@/types/api'
 
 const MAX_PHOTOS = 5
@@ -35,13 +32,67 @@ const PLANT_STEPS = [
   'Comparing them with Pl@ntNet',
   'Finding medicinal uses for the best match',
 ]
-const ORGANS: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { id: 'auto', label: 'Not sure', icon: 'help-outline' },
-  { id: 'leaf', label: 'Leaf', icon: 'leaf-outline' },
-  { id: 'flower', label: 'Flower', icon: 'flower-outline' },
-  { id: 'fruit', label: 'Fruit', icon: 'nutrition-outline' },
-  { id: 'bark', label: 'Bark', icon: 'layers-outline' },
+const ORGANS: { id: string; label: string }[] = [
+  { id: 'auto', label: 'Not sure' },
+  { id: 'leaf', label: 'Leaf' },
+  { id: 'flower', label: 'Flower' },
+  { id: 'fruit', label: 'Fruit' },
+  { id: 'bark', label: 'Bark' },
 ]
+
+function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  options: { id: T; label: string }[]
+  value: T
+  onChange: (id: T) => void
+  disabled?: boolean
+}) {
+  const { theme } = useTheme()
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={{ flexDirection: 'row', padding: 3, gap: 2, borderRadius: radii.control, backgroundColor: theme.raised }}
+    >
+      {options.map((item) => {
+        const active = item.id === value
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="radio"
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected: active, disabled }}
+            disabled={disabled}
+            onPress={() => onChange(item.id)}
+            style={({ pressed }) => ({
+              flex: 1,
+              minHeight: 44,
+              paddingHorizontal: 4,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: radii.control - 2,
+              borderWidth: 1,
+              borderColor: active ? theme.hairline : 'transparent',
+              backgroundColor: active ? theme.card : 'transparent',
+              opacity: pressed && !active ? 0.7 : 1,
+            })}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={{ fontFamily: fonts.sans, fontSize: 13, fontWeight: active ? '600' : '400', color: active ? theme.ink : theme.ink2 }}
+            >
+              {item.label}
+            </Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
 
 export default function PlantsScreen() {
   const { theme } = useTheme()
@@ -94,30 +145,13 @@ export default function PlantsScreen() {
     <Screen
       title="Plants"
       subtitle="Find out what a plant is and how it’s used in traditional medicine."
-      titleIcon="leaf"
     >
-      {!result && !loading ? <QuickTipBanner tip="Include a clear leaf and, if there is one, a flower." /> : null}
-
-      {!result && !loading ? (
-        <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18 }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: theme.ink }}>
-              What you’ll get
-            </Text>
-            <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink2 }}>
-              The plant’s name, how sure the match is, and its medicinal uses.
-            </Text>
-          </View>
-          <MortarIllustration />
-        </Card>
-      ) : null}
-
       <Card>
         <View style={{ gap: 4 }}>
-          <Text style={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: theme.ink }}>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 18, lineHeight: 24, fontWeight: '600', color: theme.ink }}>
             Photos of one plant
           </Text>
-          <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink2 }}>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 14, color: theme.ink2 }}>
             Up to 5. More angles give a better match.
           </Text>
         </View>
@@ -130,58 +164,21 @@ export default function PlantsScreen() {
           disabled={loading}
         />
 
-        <View style={{ height: 1, backgroundColor: theme.hairline, marginVertical: 2 }} />
-
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 8 }}>
           <Text style={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: theme.ink }}>
             What do the photos show?
           </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {ORGANS.map((item) => {
-              const active = item.id === organ
-              return (
-                <Pressable
-                  key={item.id}
-                  accessibilityRole="radio"
-                  accessibilityLabel={item.label}
-                  accessibilityState={{ selected: active, disabled: loading }}
-                  disabled={loading}
-                  onPress={() => { setOrgan(item.id); setResult(null) }}
-                  style={({ pressed }) => ({
-                    opacity: pressed && !active ? 0.7 : 1,
-                    minHeight: 44,
-                    paddingHorizontal: 12,
-                    borderRadius: 8,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    borderWidth: 1,
-                    borderColor: active ? theme.accent : theme.control,
-                    backgroundColor: active ? theme.accentSoft : theme.card,
-                  })}
-                >
-                  <Ionicons name={item.icon} size={15} color={active ? theme.accent : theme.ink3} />
-                  <Text
-                    style={{
-                      fontFamily: fonts.sans,
-                      fontSize: 13,
-                      fontWeight: active ? '600' : '400',
-                      color: theme.ink,
-                    }}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              )
-            })}
-          </View>
+          <Segmented
+            options={ORGANS}
+            value={organ}
+            onChange={(id) => { setOrgan(id); setResult(null) }}
+            disabled={loading}
+          />
         </View>
 
         <ActionButton
           label={loading ? 'Identifying…' : 'Identify this plant'}
           onPress={identify}
-          icon="leaf-outline"
           disabled={!photos.length}
           loading={loading}
         />
@@ -200,50 +197,34 @@ export default function PlantsScreen() {
             subtitle={[best.common_names?.slice(0, 4).join(', '), best.family ? `${s.family}: ${best.family}` : null]
               .filter(Boolean)
               .join(' · ')}
-            badges={[
-              { label: `${Math.round(best.score * 100)}% match`, tone: result.low_confidence ? 'warn' : 'good' },
-              { label: s.fromPlantNet },
-            ]}
             icon="leaf-outline"
             tone={result.low_confidence ? 'warn' : 'good'}
             footer={
-              <View style={{ gap: 6 }}>
-                <Body muted>{s.confidence}</Body>
+              <View style={{ gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <Body muted style={{ fontSize: 14 }}>{s.confidence}</Body>
+                  <Text
+                    style={[
+                      { fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: result.low_confidence ? theme.warning : theme.success },
+                      tabular,
+                    ]}
+                  >
+                    {`${Math.round(best.score * 100)}% match`}
+                  </Text>
+                </View>
                 <ConfidenceBar value={best.score} warning={result.low_confidence} />
                 {result.low_confidence ? <Banner title={s.lowTitle} message={s.lowBody} tone="warn" /> : null}
-                <SourceTag>{`${Math.round(best.score * 100)}%`}</SourceTag>
               </View>
             }
           />
 
-          <Card style={{ gap: 10 }}>
-            <Text style={{ fontFamily: fonts.sans, fontSize: 16, fontWeight: '600', color: theme.ink }}>{s.language}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {LANGS.map((item) => {
-                const active = item.id === lang
-                return (
-                  <Pressable
-                    key={item.id}
-                    accessibilityRole="radio"
-                    accessibilityLabel={item.name}
-                    accessibilityState={{ selected: active }}
-                    onPress={() => setLang(item.id)}
-                    style={({ pressed }) => ({
-                      opacity: pressed && !active ? 0.7 : 1,
-                      minHeight: 44,
-                      paddingHorizontal: 12,
-                      borderRadius: 10,
-                      justifyContent: 'center',
-                      borderWidth: 1,
-                      borderColor: active ? theme.accent : theme.control,
-                      backgroundColor: active ? theme.accentSoft : theme.card,
-                    })}
-                  >
-                    <Body>{item.name}</Body>
-                  </Pressable>
-                )
-              })}
-            </View>
+          <View style={{ gap: 8 }}>
+            <Eyebrow>{s.language}</Eyebrow>
+            <Segmented
+              options={LANGS.map((item) => ({ id: item.id, label: item.name }))}
+              value={lang}
+              onChange={setLang}
+            />
             <SpeakButton
               lang={lang}
               langs={['en', 'hi', 'kn']}
@@ -255,7 +236,7 @@ export default function PlantsScreen() {
                 )
               }
             />
-          </Card>
+          </View>
 
           <PlantUses
             uses={uses}

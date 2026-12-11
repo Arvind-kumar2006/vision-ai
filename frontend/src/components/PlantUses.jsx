@@ -31,7 +31,7 @@ export default function PlantUses({ name, commonNames, guide, lang = 'en' }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="use-h" className="text-lg font-medium">
+        <h2 id="use-h" className="text-lg font-semibold">
           {s.usesTitle}
         </h2>
       </div>

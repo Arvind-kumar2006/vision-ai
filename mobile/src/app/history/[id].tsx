@@ -16,6 +16,7 @@ import {
 } from '@/components/product-label/Result'
 import { ResultSummary } from '@/components/result/ResultParts'
 import { useTheme } from '@/components/ThemeProvider'
+import { radii } from '@/lib/theme'
 import { Banner, Body, Bullets, Button, Card, EmptyState, Screen, SectionHeading } from '@/components/ui'
 import { modelName } from '@/lib/captionModels'
 import { capitalize } from '@/lib/format'
@@ -54,7 +55,7 @@ export default function HistoryDetailScreen() {
     ])
 
   return (
-    <Screen title={FEATURES[item.feature].label} subtitle={formatWhen(item.createdAt)}>
+    <Screen title={FEATURES[item.feature].label} subtitle={`Saved scan · ${formatWhen(item.createdAt)}`}>
       {item.thumbUri ? <SavedPhoto uri={item.thumbUri} /> : null}
       {isObj(item.result) ? (
         <SavedResult item={item} result={item.result} />
@@ -76,7 +77,7 @@ function SavedPhoto({ uri }: { uri: string }) {
       source={{ uri }}
       resizeMode="contain"
       accessibilityLabel="Saved photo"
-      style={{ width: '100%', height: 240, borderRadius: 16, backgroundColor: theme.raised }}
+      style={{ width: '100%', height: 300, borderRadius: radii.card, backgroundColor: theme.raised }}
     />
   )
 }

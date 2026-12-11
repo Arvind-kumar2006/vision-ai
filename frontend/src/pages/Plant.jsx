@@ -56,7 +56,7 @@ function PhotoStrip({ photos, onAdd, onRemove, disabled }) {
               onClick={() => onRemove(i)}
               disabled={disabled}
               aria-label={`Remove photo ${i + 1}`}
-              className="absolute top-1 right-1 grid size-8 place-items-center rounded-full bg-card/90 text-ink shadow-card hover:bg-card"
+              className="absolute top-1 right-1 grid size-8 place-items-center rounded-control border border-hairline bg-card/90 text-ink hover:bg-card"
             >
               <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -135,7 +135,7 @@ function Result({ result, lang, onLang }) {
           </div>
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div className="min-w-0">
-              <h2 id="plant-h" lang="la" className="text-2xl font-medium tracking-tight italic">
+              <h2 id="plant-h" lang="la" className="text-2xl leading-snug font-semibold italic">
                 {best.scientific_name}
               </h2>
               <p className="mt-1">{commonName}</p>
@@ -146,7 +146,7 @@ function Result({ result, lang, onLang }) {
               )}
             </div>
             <div className="text-right">
-              <p className="font-mono text-2xl">{pct(best.score)}</p>
+              <p className="tabular-nums text-2xl">{pct(best.score)}</p>
               <p className="text-xs text-ink-2">{s.confidence}</p>
             </div>
           </div>
@@ -180,7 +180,7 @@ function Result({ result, lang, onLang }) {
                         </span>
                         {c.common_names.length > 0 && <span className="text-ink-2"> · {c.common_names.slice(0, 2).join(', ')}</span>}
                       </th>
-                      <td className="border-t border-hairline py-2 text-right font-mono whitespace-nowrap">{pct(c.score)}</td>
+                      <td className="border-t border-hairline py-2 text-right tabular-nums whitespace-nowrap">{pct(c.score)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -288,7 +288,7 @@ export default function Plant() {
           ) : (
             <Card className="hidden lg:block">
               <CardBody>
-                <h2 className="text-lg font-medium">{loading ? 'Identifying your plant' : 'What you’ll get'}</h2>
+                <h2 className="text-lg font-semibold">{loading ? 'Identifying your plant' : 'What you’ll get'}</h2>
                 {loading ? (
                   <div className="space-y-3" aria-hidden="true">
                     <div className="h-7 w-2/3 rounded-tag bg-raised" />

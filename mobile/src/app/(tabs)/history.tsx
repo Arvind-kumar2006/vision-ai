@@ -2,12 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
-import { HistoryRow } from '@/components/HistoryRow'
+import { ListCard } from '@/components/FeatureGrid'
+import { formatDay, HistoryRow } from '@/components/HistoryRow'
 import { ProfileButton } from '@/components/ProfileButton'
 import { useTheme } from '@/components/ThemeProvider'
-import { Button, EmptyState, Screen } from '@/components/ui'
+import { Button, EmptyState, Eyebrow, Screen } from '@/components/ui'
 import { clearHistory, deleteHistory, listHistory, onHistoryChange, syncHistory, type Feature, type HistoryItem } from '@/lib/history'
-import { fonts } from '@/lib/theme'
+import { fonts, radii } from '@/lib/theme'
 
 const FILTERS: { label: string; feature?: Feature }[] = [
   { label: 'All' },
@@ -16,6 +17,18 @@ const FILTERS: { label: string; feature?: Feature }[] = [
   { label: 'Food', feature: 'product-label' },
   { label: 'Plants', feature: 'plants' },
 ]
+
+/** Consecutive scans from the same day, newest first (the list is already sorted). */
+function groupByDay(items: HistoryItem[]) {
+  const groups: { day: string; items: HistoryItem[] }[] = []
+  for (const item of items) {
+    const day = formatDay(item.createdAt)
+    const last = groups[groups.length - 1]
+    if (last && last.day === day) last.items.push(item)
+    else groups.push({ day, items: [item] })
+  }
+  return groups
+}
 
 export default function HistoryScreen() {
   const { theme } = useTheme()
@@ -65,8 +78,8 @@ export default function HistoryScreen() {
               flexDirection: 'row',
               alignItems: 'center',
               gap: 8,
-              minHeight: 52,
-              borderRadius: 12,
+              minHeight: 48,
+              borderRadius: radii.control,
               borderWidth: 1,
               borderColor: theme.control,
               backgroundColor: theme.card,
@@ -82,7 +95,7 @@ export default function HistoryScreen() {
               accessibilityLabel="Search scans"
               autoCorrect={false}
               returnKeyType="search"
-              style={{ flex: 1, minHeight: 48, fontFamily: fonts.sans, fontSize: 16, color: theme.ink }}
+              style={{ flex: 1, minHeight: 48, fontFamily: fonts.sans, fontSize: 15, color: theme.ink }}
             />
             {query ? (
               <Pressable
@@ -105,22 +118,21 @@ export default function HistoryScreen() {
                   accessibilityState={{ selected: active }}
                   onPress={() => setFeature(filter.feature)}
                   style={({ pressed }) => ({
-                    minHeight: 48,
+                    minHeight: 40,
                     justifyContent: 'center',
                     paddingHorizontal: 16,
                     borderRadius: 999,
                     borderWidth: 1,
-                    borderColor: active ? theme.accent : theme.hairline,
-                    backgroundColor: active ? theme.accent : theme.card,
-                    opacity: pressed ? 0.8 : 1,
+                    borderColor: active ? theme.accent : theme.control,
+                    backgroundColor: active ? theme.accent : pressed ? theme.raised : theme.card,
                   })}
                 >
                   <Text
                     style={{
                       fontFamily: fonts.sans,
-                      fontSize: 14,
-                      fontWeight: '600',
-                      color: active ? theme.onAccent : theme.ink2,
+                      fontSize: 15,
+                      fontWeight: '500',
+                      color: active ? theme.onAccent : theme.ink,
                     }}
                   >
                     {filter.label}
@@ -143,16 +155,24 @@ export default function HistoryScreen() {
               />
             </View>
           ) : (
-            items.map((item) => (
-              <HistoryRow
-                key={item.id}
-                item={item}
-                onPress={() => router.push({ pathname: '/history/[id]', params: { id: item.id } })}
-                onDelete={() => {
-                  deleteHistory(item.id)
-                  reload()
-                }}
-              />
+            groupByDay(items).map((group) => (
+              <View key={group.day} style={{ gap: 12, marginTop: 4 }}>
+                <Eyebrow>{group.day}</Eyebrow>
+                <ListCard>
+                  {group.items.map((item) => (
+                    <HistoryRow
+                      key={item.id}
+                      item={item}
+                      timeOnly
+                      onPress={() => router.push({ pathname: '/history/[id]', params: { id: item.id } })}
+                      onDelete={() => {
+                        deleteHistory(item.id)
+                        reload()
+                      }}
+                    />
+                  ))}
+                </ListCard>
+              </View>
             ))
           )}
           <Button label="Clear history" icon="trash-outline" variant="danger" onPress={confirmClear} />

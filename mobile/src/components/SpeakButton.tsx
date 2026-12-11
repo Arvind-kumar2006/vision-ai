@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { translateForSpeech } from '@/api/client'
 import {
   getPreferredLang,
   hasVoice,
@@ -22,18 +23,51 @@ const LABELS: Record<SpeechLang, { listen: string; stop: string }> = {
   kn: { listen: 'ಕೇಳಿ', stop: 'ನಿಲ್ಲಿಸಿ' },
 }
 
+// Translations already fetched, by language + English text, so a second Listen starts at once.
+const translated = new Map<string, string>()
+
+/** The words to say: the server's translation of the English text when `translate` is set, else text(lang). */
+async function wordsFor(
+  text: (lang: SpeechLang) => string,
+  lang: SpeechLang,
+  translate?: { keep?: string[] },
+): Promise<string> {
+  const local = text(lang).trim()
+  if (lang === 'en' || !translate) return local
+  const english = text('en').trim()
+  if (!english) return local
+  const key = `${lang}\n${english}`
+  const cached = translated.get(key)
+  if (cached) return cached
+  try {
+    const out = await translateForSpeech(english, lang, translate.keep ?? [])
+    if (out.lang === lang && out.text.trim()) {
+      translated.set(key, out.text.trim())
+      return out.text.trim()
+    }
+  } catch {
+    // Offline or the AI is busy: fall back to the phrases the app has in this language.
+  }
+  return local
+}
+
 /**
  * Reads a result aloud, slowly. `text` builds what is said in a language.
  * Give `lang` when the screen already has its own language choice; otherwise a small picker is shown.
+ * Give `translate` when the result itself is English (captions, medicine details): the English text is then
+ * translated on the server, keeping the `keep` terms (medicine names, strengths) unchanged, so Hindi is read in
+ * Hindi and not as English words.
  */
 export function SpeakButton({
   text,
   langs = ['en', 'hi'],
   lang: fixedLang,
+  translate,
 }: {
   text: (lang: SpeechLang) => string
   langs?: SpeechLang[]
   lang?: SpeechLang
+  translate?: { keep?: string[] }
 }) {
   const { theme } = useTheme()
   const id = useId()
@@ -43,28 +77,52 @@ export function SpeakButton({
     return langs.includes(preferred) ? preferred : langs[0]
   })
   const [missingVoice, setMissingVoice] = useState<SpeechLang | null>(null)
+  const [preparing, setPreparing] = useState(false)
+  // Bumped on stop, language change or unmount, so a translation that arrives late isn't read out.
+  const attempt = useRef(0)
   const lang = fixedLang ?? picked
 
   useEffect(() => subscribeSpeaking((active) => setSpeaking(active === id)), [id])
   // Stop when the result goes away or the user leaves the screen.
-  useEffect(() => () => stopSpeaking(id), [id])
-  useFocusEffect(useCallback(() => () => stopSpeaking(id), [id]))
+  useEffect(
+    () => () => {
+      attempt.current += 1
+      stopSpeaking(id)
+    },
+    [id],
+  )
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        attempt.current += 1
+        stopSpeaking(id)
+      },
+      [id],
+    ),
+  )
 
   async function toggle() {
     if (speaking) {
+      attempt.current += 1
       stopSpeaking(id)
       return
     }
+    const mine = ++attempt.current
     // Without a voice for the language the phone would mumble or stay silent, so read English instead.
     const available = await hasVoice(lang)
     setMissingVoice(available ? null : lang)
     const sayLang = available ? lang : 'en'
-    const words = text(sayLang).trim()
+    setPreparing(sayLang !== 'en' && !!translate)
+    const words = await wordsFor(text, sayLang, translate)
+    if (mine !== attempt.current) return
+    setPreparing(false)
     if (words) speak(id, words, sayLang)
   }
 
   function choose(next: SpeechLang) {
     if (next === picked) return
+    attempt.current += 1
+    setPreparing(false)
     stopSpeaking(id)
     setMissingVoice(null)
     setPicked(next)
@@ -80,6 +138,7 @@ export function SpeakButton({
         <Button
           label={speaking ? labels.stop : labels.listen}
           onPress={toggle}
+          loading={preparing}
           icon={speaking ? 'stop-circle-outline' : 'volume-high-outline'}
           compact
         />

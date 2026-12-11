@@ -1,13 +1,15 @@
 import { AlertCircle, AlertTriangle, ChevronDown, Clock, CloudOff, Info } from 'lucide-react'
 
-/** Shared building blocks. Warm paper, peach pill buttons, soft round cards, one handwritten accent word. */
+/** Shared building blocks (Pehchaan redesign): 48 px buttons with radius 8, one petrol primary per screen,
+    white groups with hairlines, no shadows. */
 
-const BTN = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-medium transition-[background-color,box-shadow,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:shadow-none'
+const BTN = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-5 text-base font-semibold transition-colors duration-150 ease-out disabled:cursor-not-allowed [&_svg]:size-[18px]'
 const VARIANTS = {
-  primary: 'bg-accent text-on-accent shadow-peach hover:bg-accent-hover disabled:bg-raised disabled:text-ink-3',
+  primary: 'bg-accent text-on-accent hover:bg-accent-hover disabled:bg-raised disabled:text-ink-3',
   secondary: 'border border-control bg-card text-ink hover:bg-raised disabled:border-hairline disabled:text-ink-3',
-  dark: 'bg-dark text-on-dark hover:opacity-90 dark:border dark:border-hairline',
-  text: 'min-h-11 px-1 text-link underline underline-offset-4 hover:opacity-80',
+  dark: 'bg-accent text-on-accent hover:bg-accent-hover',
+  danger: 'border border-danger bg-card text-danger hover:bg-danger-soft',
+  text: 'min-h-11 px-1 font-semibold text-link hover:underline hover:underline-offset-4',
 }
 
 /** Link styled like a Button (same variants). */
@@ -19,35 +21,35 @@ export function ButtonLink({ variant = 'secondary', className = '', children, ..
   )
 }
 
-/** The one handwritten coral word in a heading. */
+/** Kept for old call sites: renders the word as plain heading text. */
 export function Hand({ children }) {
   return <span className="hand">{children}</span>
 }
 
-/** Page opening: mono eyebrow, heading with a <Hand> word, one line of plain sub-copy. */
+/** Page opening: small section label, the screen title, one line of plain sub-copy. */
 export function PageHead({ eyebrow, children, sub, as: Tag = 'h1', size = 'page', className = '' }) {
   const sizes = {
-    page: 'text-3xl sm:text-[2.75rem] sm:leading-[1.1]',
-    section: 'text-2xl sm:text-3xl',
+    page: 'text-2xl lg:text-3xl',
+    section: 'text-xl',
   }
   return (
     <div className={`reveal space-y-2 ${className}`}>
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <Tag className={`font-semibold tracking-tight text-ink ${sizes[size]}`}>{children}</Tag>
-      {sub && <p className="max-w-2xl text-lg text-ink-2">{sub}</p>}
+      <Tag className={`font-semibold text-ink ${sizes[size]}`}>{children}</Tag>
+      {sub && <p className="max-w-2xl text-base text-ink-2">{sub}</p>}
     </div>
   )
 }
 
-/** Soft tinted panel: sage (privacy, calm), lavender (AI), peach (checks), warning. */
+/** Tinted panel: sage = good/privacy, lav = neutral note, peach = petrol-50, warning = caution (safety only). */
 export function Tint({ tone = 'sage', className = '', children }) {
   const tones = {
-    sage: 'bg-sage text-ink [&_.tint-ink]:text-sage-ink',
-    lav: 'bg-lav text-ink [&_.tint-ink]:text-lav-ink',
-    peach: 'bg-accent-soft text-ink [&_.tint-ink]:text-link',
+    sage: 'border border-hairline bg-card text-ink [&_.tint-ink]:text-sage-ink',
+    lav: 'border border-hairline bg-card text-ink [&_.tint-ink]:text-ink-2',
+    peach: 'border border-hairline bg-accent-soft text-ink [&_.tint-ink]:text-link',
     warning: 'border border-warning-line bg-warning-soft text-ink [&_.tint-ink]:text-warning',
   }
-  return <div className={`rounded-card p-5 sm:p-6 ${tones[tone]} ${className}`}>{children}</div>
+  return <div className={`rounded-card p-4 sm:p-5 ${tones[tone]} ${className}`}>{children}</div>
 }
 
 export function Button({ variant = 'secondary', className = '', children, ...props }) {
@@ -60,31 +62,33 @@ export function Button({ variant = 'secondary', className = '', children, ...pro
 
 export function Card({ as: Tag = 'section', className = '', children, ...props }) {
   return (
-    <Tag className={`rounded-card border border-hairline bg-card shadow-card ${className}`} {...props}>
+    <Tag className={`rounded-card border border-hairline bg-card ${className}`} {...props}>
       {children}
     </Tag>
   )
 }
 
 export function CardBody({ className = '', children }) {
-  return <div className={`space-y-4 p-5 sm:p-7 ${className}`}>{children}</div>
+  return <div className={`space-y-4 p-4 sm:p-6 ${className}`}>{children}</div>
 }
 
-/** The signature: where a value or answer came from, in small mono text. */
+/** Tag (22 px, radius 4, sentence case): where a value came from, or a status. */
 export function Source({ children, tone = 'neutral', className = '' }) {
   const tones = {
-    neutral: 'border-hairline text-ink-3',
-    warning: 'border-warning-line bg-warning-soft text-warning',
+    neutral: 'border-transparent bg-raised text-ink-2',
+    good: 'border-transparent bg-success-soft text-success',
+    warning: 'border-transparent bg-warning-soft text-warning',
+    poor: 'border-transparent bg-danger-soft text-danger',
   }
   return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-tag border px-2 font-mono text-xs leading-5 ${tones[tone]} ${className}`}>
+    <span className={`inline-flex items-center whitespace-nowrap h-[22px] rounded-tag border px-2 text-xs font-medium leading-5 ${tones[tone]} ${className}`}>
       {children}
     </span>
   )
 }
 
 const BANNERS = {
-  info: { icon: Info, cls: 'border-hairline bg-raised', ic: 'text-link' },
+  info: { icon: Info, cls: 'border-hairline bg-card', ic: 'text-link' },
   warning: { icon: AlertTriangle, cls: 'border-warning-line bg-warning-soft', ic: 'text-warning' },
   error: { icon: AlertCircle, cls: 'border-danger-line bg-danger-soft', ic: 'text-danger' },
   limit: { icon: Clock, cls: 'border-warning-line bg-warning-soft', ic: 'text-warning' },
@@ -108,11 +112,11 @@ export function Banner({ kind = 'info', title, children, role = 'status', classN
 export function Disclosure({ title, hint, icon: Icon, defaultOpen = false, children }) {
   return (
     <details className="group border-t border-hairline" open={defaultOpen}>
-      <summary className="flex min-h-12 items-center gap-2 py-2 font-medium">
-        {Icon && <Icon className="size-[18px] text-ink-3" strokeWidth={1.75} aria-hidden="true" />}
+      <summary className="flex min-h-12 items-center gap-2 py-2 font-semibold text-link">
+        {Icon && <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />}
         <span>{title}</span>
         {hint && <span className="text-sm font-normal text-ink-3">{hint}</span>}
-        <ChevronDown className="chev ml-auto size-[18px] text-ink-3" strokeWidth={1.75} aria-hidden="true" />
+        <ChevronDown className="chev ml-auto size-[18px] transition-transform duration-150" strokeWidth={1.75} aria-hidden="true" />
       </summary>
       <div className="pb-4">{children}</div>
     </details>
@@ -121,8 +125,8 @@ export function Disclosure({ title, hint, icon: Icon, defaultOpen = false, child
 
 export function Disclaimer({ children }) {
   return (
-    <p className="flex gap-2 rounded-control bg-lav p-3 text-xs text-ink-2">
-      <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+    <p className="flex gap-2 rounded-control border border-warning-line bg-warning-soft p-3 text-sm text-ink">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.75} aria-hidden="true" />
       <span>{children}</span>
     </p>
   )

@@ -50,15 +50,15 @@ export function PrintedNutritionTable({ result }: { result: ProductLabelResult }
   const anyDv = rows.some((r) => r.daily_value_pct != null)
   const head = (b: string) => (b === 'per_serving' && serving ? `Per serving\n(${serving})` : BASIS[b] || b)
 
-  const cell = { fontFamily: fonts.mono, fontSize: 13, color: theme.ink, textAlign: 'right' as const }
-  const headCell = { fontFamily: fonts.sans, fontSize: 12, fontWeight: '600' as const, color: theme.ink2, textAlign: 'right' as const }
+  const cell = { fontFamily: fonts.sans, fontSize: 14, color: theme.ink, textAlign: 'right' as const, fontVariant: ['tabular-nums' as const] }
+  const headCell = { fontFamily: fonts.sans, fontSize: 12, fontWeight: '400' as const, color: theme.ink2, textAlign: 'right' as const }
   const numCol = { width: 78, paddingLeft: 6 }
   const dvCol = { width: 44, paddingLeft: 6 }
 
   return (
     <View style={{ gap: 8 }}>
       <View accessibilityLabel="Every nutrition value printed on the label, and the value per 100 g">
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingBottom: 6, borderBottomWidth: 1, borderColor: theme.control }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingBottom: 8, borderBottomWidth: 1, borderColor: theme.hairline }}>
           <Text style={[headCell, { flex: 1, textAlign: 'left' }]}>Nutrient</Text>
           {bases.map((b) => (
             <Text key={b} style={[headCell, numCol]}>{head(b)}</Text>
@@ -72,14 +72,14 @@ export function PrintedNutritionTable({ result }: { result: ProductLabelResult }
           return (
             <View
               key={`${r.name}-${i}`}
-              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderColor: theme.hairline }}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderColor: theme.hairline }}
             >
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: child ? 14 : 0 }}>
                 <Text
                   style={{
                     fontFamily: fonts.sans,
-                    fontSize: 13,
-                    fontWeight: child ? '400' : '600',
+                    fontSize: 14,
+                    fontWeight: '400',
                     color: child ? theme.ink2 : theme.ink,
                     flexShrink: 1,
                   }}

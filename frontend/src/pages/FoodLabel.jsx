@@ -99,7 +99,7 @@ function Result({ result }) {
         <CardBody>
           {result.product_name && (
             <p className="flex flex-wrap items-center gap-2">
-              <span className="text-lg font-medium">{result.product_name}</span>
+              <span className="text-lg font-semibold">{result.product_name}</span>
               <Source>name you typed</Source>
             </p>
           )}
@@ -117,7 +117,7 @@ function Result({ result }) {
                 {ai.reasons?.length > 0 && (
                   <ul className="mt-2 flex flex-wrap gap-2">
                     {ai.reasons.map((r) => (
-                      <li key={r} className={`rounded-full border bg-card px-3 py-1 text-sm font-medium ${scoreTone(ai.score).line} ${scoreTone(ai.score).text}`}>
+                      <li key={r} className={`rounded-tag border bg-card px-2 py-0.5 text-sm font-medium ${scoreTone(ai.score).line} ${scoreTone(ai.score).text}`}>
                         {r}
                       </li>
                     ))}
@@ -138,7 +138,7 @@ function Result({ result }) {
             <div className="grid items-center gap-4 sm:grid-cols-[auto_1fr] sm:gap-6">
               <NutriScoreStrip grade={v.grade} />
               <div>
-                <h2 id="verdict-h" className="text-2xl font-medium tracking-tight">
+                <h2 id="verdict-h" className="text-2xl leading-snug font-semibold">
                   {v.title}
                 </h2>
                 {v.reason && <p className="mt-1">{v.reason}</p>}
@@ -149,7 +149,7 @@ function Result({ result }) {
             <div className="grid items-center gap-4 sm:grid-cols-[auto_1fr] sm:gap-6">
               <NutriScoreStrip grade={null} />
               <div>
-                <h2 id="verdict-h" className="text-2xl font-medium tracking-tight">
+                <h2 id="verdict-h" className="text-2xl leading-snug font-semibold">
                   {scoring ? 'Working out the health score…' : 'No health score yet'}
                 </h2>
                 {!scoring && (
@@ -260,7 +260,7 @@ function Result({ result }) {
                   <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
                     {result.additives.map((a) => (
                       <div key={a.code} className="contents">
-                        <dt className="font-mono text-ink-2">{a.code}</dt>
+                        <dt className="tabular-nums text-ink-2">{a.code}</dt>
                         <dd>
                           {a.name || 'Unknown additive'}
                           {a.classes?.length > 0 && <span className="text-ink-2"> · {a.classes.join(', ')}</span>}
@@ -273,7 +273,7 @@ function Result({ result }) {
             )}
             {result.transcript?.length > 0 && (
               <Disclosure title="Text read from the photo" icon={Eye}>
-                <pre className="overflow-x-auto rounded-control bg-raised p-3 font-mono text-xs whitespace-pre-wrap">{result.transcript.join('\n')}</pre>
+                <pre className="overflow-x-auto rounded-control bg-raised p-3 tabular-nums text-xs whitespace-pre-wrap">{result.transcript.join('\n')}</pre>
               </Disclosure>
             )}
           </div>
@@ -384,7 +384,7 @@ export default function FoodLabel() {
           ) : (
             <Card className="hidden lg:block">
               <CardBody>
-                <h2 className="text-lg font-medium">{loading ? 'Reading your label' : 'What you’ll get'}</h2>
+                <h2 className="text-lg font-semibold">{loading ? 'Reading your label' : 'What you’ll get'}</h2>
                 {loading ? (
                   <div className="space-y-3" aria-hidden="true">
                     <div className="h-14 w-48 rounded-control bg-raised" />

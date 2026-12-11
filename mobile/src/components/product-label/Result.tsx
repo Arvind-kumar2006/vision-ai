@@ -1,7 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { nutritionRows } from '@/lib/nutritionRows'
-import { fonts, nutriColors, nutriTextColor } from '@/lib/theme'
+import { fonts, nutriColors, nutriTextColor, radii, tabular } from '@/lib/theme'
 import { novaVerdict, verdict } from '@/lib/verdict'
 import { AiScore, Allergens, ProductLabelResult } from '@/types/api'
 import { useTheme } from '../ThemeProvider'
@@ -87,13 +88,13 @@ export function LabelHeader({
             style={{
               width: 56,
               height: 56,
-              borderRadius: 12,
+              borderRadius: radii.control,
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: toneColor[scoreTone],
             }}
           >
-            <Text style={{ fontFamily: fonts.sans, fontSize: 24, fontWeight: '700', color: '#fff', lineHeight: 28 }}>
+            <Text style={[{ fontFamily: fonts.sans, fontSize: 24, fontWeight: '600', color: '#fff', lineHeight: 28 }, tabular]}>
               {aiScore.score}
             </Text>
             <Text style={{ fontFamily: fonts.sans, fontSize: 10, color: '#fff' }}>out of {aiScore.out_of}</Text>
@@ -104,7 +105,7 @@ export function LabelHeader({
             style={{
               width: 56,
               height: 56,
-              borderRadius: 12,
+              borderRadius: radii.control,
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: grade && nutriColors[grade] ? nutriColors[grade] : theme.raised,
@@ -114,7 +115,7 @@ export function LabelHeader({
               style={{
                 fontFamily: fonts.sans,
                 fontSize: 26,
-                fontWeight: '700',
+                fontWeight: '600',
                 color: grade ? nutriTextColor[grade] || theme.ink : theme.ink3,
               }}
             >
@@ -124,7 +125,7 @@ export function LabelHeader({
         )}
         <View style={{ flex: 1, gap: 2 }}>
           {v && result.product_name ? <Body muted style={{ fontSize: 13 }}>{result.product_name}</Body> : null}
-          <Text style={{ fontFamily: fonts.sans, fontSize: 19, lineHeight: 25, fontWeight: '700', color: theme.ink }}>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 18, lineHeight: 24, fontWeight: '600', color: theme.ink }}>
             {title}
           </Text>
           <Body muted>{reason}</Body>
@@ -134,7 +135,23 @@ export function LabelHeader({
         </View>
       </View>
 
-      <View style={{ gap: 8 }}>
+      {aiScore && scoreTone ? (
+        <View style={{ flexDirection: 'row', gap: 4 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {Array.from({ length: aiScore.out_of || 10 }, (_, i) => (
+            <View
+              key={i}
+              style={{
+                flex: 1,
+                height: 5,
+                borderRadius: 2,
+                backgroundColor: i < aiScore.score ? toneColor[scoreTone] : theme.hairline,
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
+
+      <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: theme.hairline, paddingTop: 12 }}>
         {nova ? <Fact tone={novaTone} color={toneColor[novaTone]} label={nova.title} text={nova.detail} /> : null}
         <Fact tone={allergen.tone} color={toneColor[allergen.tone]} label="Allergens" text={allergen.text} />
         {flags.length ? (
@@ -222,8 +239,9 @@ export function ExplanationCard({
               accessibilityLabel="Rewrite the explanation"
               onPress={onRetry}
               hitSlop={12}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.6 : 1 })}
             >
+              <Ionicons name="refresh" size={14} color={theme.accent} />
               <Text style={{ fontFamily: fonts.sans, fontSize: 13, fontWeight: '600', color: theme.accent }}>Rewrite</Text>
             </Pressable>
           ) : undefined
@@ -255,7 +273,7 @@ export function NutritionCard({ result }: { result: ProductLabelResult }) {
 
   return (
     <Card style={{ gap: 10 }}>
-      <CardTitle title="Nutrition" right={serving ? `serving ${serving}` : undefined} />
+      <CardTitle title="Nutrition" right={serving ? `Serving ${serving}` : undefined} />
       {printed ? (
         <PrintedNutritionTable result={result} />
       ) : rows.length === 0 ? (
@@ -313,7 +331,7 @@ export function IngredientsCard({ result }: { result: ProductLabelResult }) {
         <Group label="Additives">
           {additives.map((additive, index) => (
             <View key={`${additive.code ?? additive.name ?? index}`} style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline' }}>
-              <Text style={{ width: 52, fontFamily: fonts.mono, fontSize: 12, color: theme.ink3 }}>{additive.code || '—'}</Text>
+              <Text style={{ width: 52, fontFamily: fonts.sans, fontSize: 12, color: theme.ink3, fontVariant: ['tabular-nums'] }}>{additive.code || '—'}</Text>
               <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: theme.ink }}>
                 {additive.name || 'Unknown additive'}
                 {additive.classes?.length ? (
@@ -384,7 +402,7 @@ export function MoreDetails({ result }: { result: ProductLabelResult }) {
                     opacity: grade === letter ? 1 : 0.3,
                   }}
                 >
-                  <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '700', color: nutriTextColor[letter] }}>
+                  <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: nutriTextColor[letter] }}>
                     {letter.toUpperCase()}
                   </Text>
                 </View>

@@ -4,9 +4,9 @@ import { ButtonLink, Disclosure, Hand, PageHead } from '../components/ui'
 const FLOW = [
   { n: null, label: 'Your photo', cls: 'border border-control bg-card' },
   { n: '01', label: 'Read', cls: 'border border-control bg-card' },
-  { n: '02', label: 'Check with rules and data', cls: 'bg-accent font-semibold text-on-accent shadow-peach' },
-  { n: '03', label: 'AI explains', cls: 'bg-lav text-lav-ink' },
-  { n: null, label: 'Your answer', cls: 'bg-dark text-on-dark' },
+  { n: '02', label: 'Check with rules and data', cls: 'bg-accent font-semibold text-on-accent' },
+  { n: '03', label: 'AI explains', cls: 'border border-control bg-card' },
+  { n: null, label: 'Your answer', cls: 'border border-hairline bg-accent-soft font-semibold text-link' },
 ]
 
 const ROWS = [
@@ -99,25 +99,21 @@ const TECH = [
 
 export default function About() {
   return (
-    <div className="space-y-16 sm:space-y-20">
-      <section className="relative isolate text-center">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-12 -z-10 h-96 overflow-hidden">
-          <div className="blob left-[4%] top-8 size-72 bg-sage" />
-          <div className="blob breathe right-[6%] top-0 size-80 bg-accent" />
-        </div>
+    <div className="space-y-12">
+      <section>
         <PageHead
           eyebrow="How it works"
-          className="mx-auto max-w-3xl [&_p:last-child]:mx-auto"
+          className="max-w-3xl"
           sub="Every answer is made in three steps. The names and numbers you see come from step two, where they are checked against rules and data. The AI in step three only puts that checked result into plain words."
         >
           Read, check, then <Hand>explain</Hand>
         </PageHead>
-        <ol aria-label="The steps" className="reveal mt-10 flex flex-wrap items-center justify-center gap-x-2 gap-y-3 [animation-delay:120ms]">
+        <ol aria-label="The steps" className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-3 [animation-delay:120ms]">
           {FLOW.map(({ n, label, cls }, i) => (
             <li key={label} className="flex items-center gap-2">
               {i > 0 && <ArrowRight className="size-4 text-ink-3" strokeWidth={1.75} aria-hidden="true" />}
-              <span className={`inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm ${cls}`}>
-                {n && <span className="font-mono text-xs opacity-70">{n}</span>}
+              <span className={`inline-flex min-h-11 items-center gap-2 rounded-control px-4 text-sm ${cls}`}>
+                {n && <span className="tabular-nums text-xs opacity-70">{n}</span>}
                 {label}
               </span>
             </li>
@@ -132,12 +128,12 @@ export default function About() {
         {/* Table on wide screens */}
         <div className="hidden overflow-hidden rounded-card border border-hairline bg-card md:block">
           <table className="w-full table-fixed text-left text-sm">
-            <thead className="bg-raised font-mono text-xs uppercase tracking-[0.08em] text-ink-3">
+            <thead className="bg-raised text-xs font-semibold uppercase tracking-wide text-ink-2">
               <tr>
-                <th scope="col" className="w-[17%] px-6 py-4 font-normal">Tool</th>
-                <th scope="col" className="px-6 py-4 font-normal">01 · Read</th>
-                <th scope="col" className="bg-accent-soft px-6 py-4 font-normal">02 · Check</th>
-                <th scope="col" className="px-6 py-4 font-normal">03 · Explain</th>
+                <th scope="col" className="w-[17%] px-6 py-4 font-semibold">Tool</th>
+                <th scope="col" className="px-6 py-4 font-semibold">01 · Read</th>
+                <th scope="col" className="bg-accent-soft px-6 py-4 font-semibold">02 · Check</th>
+                <th scope="col" className="px-6 py-4 font-semibold">03 · Explain</th>
               </tr>
             </thead>
             <tbody>
@@ -166,11 +162,11 @@ export default function About() {
               <dl className="space-y-3 text-sm">
                 {[
                   ['01 · Read', r.read, ''],
-                  ['02 · Check', r.check, 'rounded-2xl bg-accent-soft p-3'],
+                  ['02 · Check', r.check, 'rounded-control bg-accent-soft p-3'],
                   ['03 · Explain', r.explain, ''],
                 ].map(([k, v, cls]) => (
                   <div key={k} className={cls}>
-                    <dt className="font-mono text-xs uppercase tracking-[0.08em] text-ink-3">{k}</dt>
+                    <dt className="eyebrow">{k}</dt>
                     <dd className="mt-0.5">{v}</dd>
                   </div>
                 ))}
@@ -180,9 +176,9 @@ export default function About() {
         </ul>
       </section>
 
-      <section className="mx-auto max-w-2xl space-y-10 text-lg">
+      <section className="mx-auto max-w-2xl space-y-8">
         <div className="space-y-2">
-          <h2 className="text-2xl font-semibold tracking-tight">
+          <h2 className="text-lg font-semibold">
             What the AI never <Hand>does</Hand>
           </h2>
           <p>
@@ -191,11 +187,11 @@ export default function About() {
           </p>
         </div>
         <div className="space-y-2">
-          <h2 className="text-2xl font-semibold tracking-tight">What happens to your photo</h2>
+          <h2 className="text-lg font-semibold">What happens to your photo</h2>
           <p>It is sent to Pehchaan, processed, and then not kept. There is no account and no history.</p>
         </div>
         <div className="space-y-2">
-          <h2 className="text-2xl font-semibold tracking-tight">When to ask a person</h2>
+          <h2 className="text-lg font-semibold">When to ask a person</h2>
           <p>
             Always, for medicine. Pehchaan helps you read a prescription; your doctor or pharmacist decides. And never eat
             a plant because of a match.
@@ -210,7 +206,7 @@ export default function About() {
               <ol className="space-y-2.5 text-sm">
                 {t.steps.map((s, i) => (
                   <li key={i} className="grid grid-cols-[1.5rem_1fr] gap-2">
-                    <span className="font-mono text-xs leading-5 text-ink-3">{i + 1}</span>
+                    <span className="tabular-nums text-xs leading-5 text-ink-3">{i + 1}</span>
                     <span>{s}</span>
                   </li>
                 ))}

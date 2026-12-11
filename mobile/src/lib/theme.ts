@@ -1,4 +1,5 @@
-/** Design tokens mirrored from the web app (frontend/src/index.css). */
+/** Design tokens mirrored from the web app (frontend/src/index.css), per Pehchaan redesign.pdf:
+ *  one petrol accent, hairlines instead of shadows, Inter throughout. */
 export interface Palette {
   page: string
   card: string
@@ -25,34 +26,45 @@ export interface Palette {
 
 export const palettes: { light: Palette } = {
   light: {
-    page: '#f5f7fa',
+    page: '#f6f7f7',
     card: '#ffffff',
-    raised: '#eceff4',
-    hairline: 'rgba(17,24,39,0.10)',
-    control: '#7b8495',
-    ink: '#111827',
-    ink2: '#4b5565',
-    ink3: '#5f687a',
-    accent: '#1e4f91',
-    accentHover: '#173f75',
-    accentSoft: '#e7eef8',
+    raised: '#eef0f1',
+    hairline: '#e3e6e8',
+    control: '#cfd5da',
+    ink: '#14191f',
+    ink2: '#5b6570',
+    ink3: '#8a939c',
+    accent: '#12505e',
+    accentHover: '#0d3f4a',
+    accentSoft: '#eef3f4',
     onAccent: '#ffffff',
     danger: '#b42318',
-    dangerSoft: '#fdecea',
-    dangerLine: '#f1b5b0',
-    warning: '#8a5300',
-    warningSoft: '#fff4dc',
-    warningLine: '#ebc77a',
-    success: '#17703a',
-    successSoft: '#e8f5ec',
-    successLine: '#a8d6b8',
+    dangerSoft: '#fcebe9',
+    dangerLine: '#f0c4bf',
+    warning: '#8a5a12',
+    warningSoft: '#fbf3e4',
+    warningLine: '#ecd3a3',
+    success: '#1f7a4d',
+    successSoft: '#e5f2ea',
+    successLine: '#b9dcc7',
   },
 }
 
+/**
+ * Inter is linked into the native build by the expo-font plugin (app.json) as one family with
+ * 400/500/600/700 faces, so `fontWeight` picks the right face on Android and iOS.
+ * "mono" is kept as a name for figures; Inter with tabular figures replaces the old mono face.
+ */
 export const fonts = {
-  sans: 'IBM Plex Sans',
-  mono: 'IBM Plex Mono',
+  sans: 'Inter',
+  mono: 'Inter',
 }
+
+/** Spacing and radii from the design system (PDF p.13). */
+export const radii = { tag: 4, media: 6, control: 8, card: 10 }
+
+/** Tabular figures, for numbers that line up. */
+export const tabular = { fontVariant: ['tabular-nums' as const] }
 
 /** Official Nutri-Score colours (Santé publique France), identical in both themes. */
 export const nutriColors: Record<string, string> = {

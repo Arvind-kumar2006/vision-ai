@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Photo } from '@/lib/photos'
-import { fonts } from '@/lib/theme'
+import { fonts, radii } from '@/lib/theme'
 import { useTheme } from './ThemeProvider'
 
 /** Draws the API's per-word attention grid on top of the photo. */
@@ -22,20 +22,14 @@ export function AttentionImage({
       <View
         style={{
           aspectRatio: 4 / 3,
-          borderRadius: 20,
-          borderWidth: 1.5,
-          borderStyle: 'dashed',
-          borderColor: theme.control,
+          borderRadius: radii.media,
           backgroundColor: theme.raised,
           alignItems: 'center',
           justifyContent: 'center',
           gap: 10,
         }}
       >
-        <Ionicons name="image-outline" size={44} color={theme.ink3} />
-        <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink3 }}>
-          Your photo will appear here
-        </Text>
+        <Text style={{ fontFamily: fonts.sans, fontSize: 14, color: theme.ink2 }}>Photo</Text>
       </View>
     )
   }
@@ -48,7 +42,7 @@ export function AttentionImage({
     <View
       style={{
         aspectRatio: aspect,
-        borderRadius: 20,
+        borderRadius: radii.media,
         overflow: 'hidden',
         backgroundColor: theme.raised,
       }}
@@ -75,27 +69,6 @@ export function AttentionImage({
         </View>
       ) : null}
 
-      {/* Photo selected pill */}
-      <View
-        style={{
-          position: 'absolute',
-          bottom: 12,
-          left: 12,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          paddingHorizontal: 12,
-          paddingVertical: 6,
-          borderRadius: 14,
-          backgroundColor: 'rgba(0,0,0,0.65)',
-        }}
-      >
-        <Ionicons name="image-outline" size={15} color="#FFFFFF" />
-        <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: '#FFFFFF' }}>
-          Photo selected
-        </Text>
-      </View>
-
       {onClear ? (
         <Pressable
           accessibilityRole="button"
@@ -105,17 +78,17 @@ export function AttentionImage({
           hitSlop={8}
           style={({ pressed }) => ({
             position: 'absolute',
-            top: 10,
-            right: 10,
-            width: 32,
-            height: 32,
-            borderRadius: 16,
+            top: 8,
+            right: 8,
+            width: 36,
+            height: 36,
+            borderRadius: radii.control,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: pressed ? 'rgba(0,0,0,0.9)' : 'rgba(0,0,0,0.7)',
+            backgroundColor: pressed ? 'rgba(20,25,31,0.9)' : 'rgba(20,25,31,0.72)',
           })}
         >
-          <Ionicons name="close" size={18} color="#FFFFFF" />
+          <Ionicons name="close" size={20} color="#FFFFFF" />
         </Pressable>
       ) : null}
     </View>
@@ -133,7 +106,7 @@ export function HeatmapLegend({ word }: { word?: string }) {
           backgroundColor: 'rgba(0,0,0,0.2)',
         }}
       />
-      <Text style={{ fontFamily: fonts.mono, fontSize: 12, color: theme.ink3 }}>
+      <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: theme.ink3, fontVariant: ['tabular-nums'] }}>
         Less attention {word ? `· “${word}”` : ''} · more on the right
       </Text>
     </View>

@@ -14,8 +14,7 @@ import {
   type ViewStyle,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { fonts } from '@/lib/theme'
-import { HeaderDecoration } from './Decorations'
+import { fonts, radii, tabular } from '@/lib/theme'
 import { useTheme } from './ThemeProvider'
 
 type Tone = 'neutral' | 'accent' | 'good' | 'warn' | 'bad'
@@ -46,41 +45,34 @@ export function Screen({
   return (
     <View style={{ flex: 1, backgroundColor: theme.page }}>
       <StatusBar style="dark" />
-      {decorationTone !== 'none' ? <HeaderDecoration tone={decorationTone} /> : null}
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: insets.top + 10,
+          paddingTop: insets.top + 12,
           paddingBottom: insets.bottom + 28,
           gap: 16,
         }}
       >
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
               {showBack ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Go back"
                   onPress={onBack ?? (() => { if (router.canGoBack()) router.back() })}
+                  hitSlop={8}
                   style={({ pressed }) => [
                     {
-                      width: 44,
+                      width: 32,
                       height: 44,
-                      borderRadius: 12,
-                      backgroundColor: theme.card,
-                      borderWidth: 1,
-                      borderColor: theme.hairline,
+                      marginLeft: -6,
+                      borderRadius: radii.control,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 3,
-                      elevation: 1,
                     },
-                    pressed && { opacity: 0.75 },
+                    pressed && { backgroundColor: theme.raised },
                   ]}
                 >
                   <Ionicons name="chevron-back" size={22} color={theme.ink} />
@@ -88,11 +80,11 @@ export function Screen({
               ) : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                 {titleIcon ? (
-                  <Ionicons name={titleIcon} size={24} color={titleIconColor ?? theme.accent} />
+                  <Ionicons name={titleIcon} size={22} color={titleIconColor ?? theme.accent} />
                 ) : null}
                 <Text
                   numberOfLines={1}
-                  style={{ fontFamily: fonts.sans, fontSize: 24, fontWeight: '700', color: theme.ink }}
+                  style={{ fontFamily: fonts.sans, fontSize: 22, fontWeight: '600', color: theme.ink }}
                 >
                   {title}
                 </Text>
@@ -101,7 +93,7 @@ export function Screen({
             {headerRight}
           </View>
           {subtitle ? (
-            <Text style={{ fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: theme.ink2, paddingHorizontal: 2 }}>
+            <Text style={{ fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: theme.ink2 }}>
               {subtitle}
             </Text>
           ) : null}
@@ -119,16 +111,11 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
       style={[
         {
           backgroundColor: theme.card,
-          borderRadius: 16,
+          borderRadius: radii.card,
           borderWidth: 1,
           borderColor: theme.hairline,
           padding: 16,
           gap: 12,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.03,
-          shadowRadius: 8,
-          elevation: 1,
         },
         style,
       ]}
@@ -142,12 +129,27 @@ export function SectionHeading({ children, hint }: { children: ReactNode; hint?:
   const { theme } = useTheme()
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-      <Text style={{ fontFamily: fonts.sans, fontSize: 16, fontWeight: '600', color: theme.ink }}>
+      <Text style={{ fontFamily: fonts.sans, fontSize: 18, fontWeight: '600', color: theme.ink }}>
         {children}
       </Text>
       {hint ? (
-        <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: theme.ink3 }}>{hint}</Text>
+        <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink3 }}>{hint}</Text>
       ) : null}
+    </View>
+  )
+}
+
+/** Small caps label above a group of cards (e.g. TOOLS, IDENTIFIED · 5 medicines). */
+export function Eyebrow({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  const { theme } = useTheme()
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 2, marginBottom: -6 }}>
+      <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: theme.ink2 }}>
+        {children}
+      </Text>
+      {typeof right === 'string' ? (
+        <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink3, ...tabular }}>{right}</Text>
+      ) : right ?? null}
     </View>
   )
 }
@@ -171,11 +173,12 @@ export function Body({
       numberOfLines={numberOfLines}
       style={[
         {
-          fontFamily: mono ? fonts.mono : fonts.sans,
-          fontSize: 16,
-          lineHeight: 24,
+          fontFamily: fonts.sans,
+          fontSize: 15,
+          lineHeight: 22,
           color: muted ? theme.ink2 : theme.ink,
         },
+        mono && tabular,
         style,
       ]}
     >
@@ -204,8 +207,8 @@ export function Button({
   const { theme } = useTheme()
   const variants = {
     primary: { backgroundColor: theme.accent, borderColor: theme.accent, color: theme.onAccent },
-    secondary: { backgroundColor: theme.accentSoft, borderColor: theme.accentSoft, color: theme.accent },
-    ghost: { backgroundColor: 'transparent', borderColor: theme.hairline, color: theme.ink2 },
+    secondary: { backgroundColor: theme.card, borderColor: theme.control, color: theme.ink },
+    ghost: { backgroundColor: 'transparent', borderColor: 'transparent', color: theme.accent },
     danger: { backgroundColor: theme.dangerSoft, borderColor: theme.dangerLine, color: theme.danger },
   }[variant]
 
@@ -222,7 +225,10 @@ export function Button({
           borderColor: variants.borderColor,
           minHeight: compact ? 40 : 48,
         },
-        pressed && { opacity: 0.78 },
+        pressed && {
+          backgroundColor:
+            variant === 'primary' ? theme.accentHover : variant === 'danger' ? theme.dangerLine : theme.raised,
+        },
         (disabled || loading) && { opacity: 0.5 },
       ]}
     >
@@ -238,12 +244,12 @@ export function Button({
   )
 }
 
-/** Primary pill action button with vibrant styling (e.g. Generate Caption →, Identify this plant →). */
+/** The one primary action on a screen (e.g. Describe photo, Read prescription). */
 export function ActionButton({
   label,
   onPress,
   icon,
-  rightIcon = 'arrow-forward',
+  rightIcon,
   loading,
   disabled,
   color,
@@ -266,8 +272,8 @@ export function ActionButton({
       disabled={disabled || loading}
       style={({ pressed }) => [
         {
-          minHeight: 52,
-          borderRadius: 8,
+          minHeight: 48,
+          borderRadius: radii.control,
           backgroundColor: fill,
           flexDirection: 'row',
           alignItems: 'center',
@@ -275,7 +281,7 @@ export function ActionButton({
           gap: 10,
           paddingHorizontal: 20,
         },
-        pressed && { opacity: 0.85 },
+        pressed && { backgroundColor: color ?? theme.accentHover },
         (disabled || loading) && { opacity: 0.5 },
       ]}
     >
@@ -284,7 +290,7 @@ export function ActionButton({
       ) : (
         <>
           {icon ? <Ionicons name={icon} size={20} color={theme.onAccent} /> : null}
-          <Text style={{ fontFamily: fonts.sans, fontSize: 16, fontWeight: '600', color: theme.onAccent }}>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: theme.onAccent }}>
             {label}
           </Text>
           {rightIcon ? <Ionicons name={rightIcon} size={18} color={theme.onAccent} /> : null}
@@ -334,23 +340,26 @@ export function IconButton({
 export function Badge({ label, tone = 'neutral' }: { label: string; tone?: Tone }) {
   const { theme } = useTheme()
   const colors = {
-    neutral: { bg: theme.raised, fg: theme.ink2, line: theme.hairline },
-    accent: { bg: theme.accentSoft, fg: theme.accent, line: theme.accent },
-    good: { bg: theme.successSoft, fg: theme.success, line: theme.successLine },
-    warn: { bg: theme.warningSoft, fg: theme.warning, line: theme.warningLine },
-    bad: { bg: theme.dangerSoft, fg: theme.danger, line: theme.dangerLine },
+    neutral: { bg: theme.raised, fg: theme.ink2 },
+    accent: { bg: theme.accentSoft, fg: theme.accent },
+    good: { bg: theme.successSoft, fg: theme.success },
+    warn: { bg: theme.warningSoft, fg: theme.warning },
+    bad: { bg: theme.dangerSoft, fg: theme.danger },
   }[tone]
   return (
     <View
       style={{
-        paddingHorizontal: 9,
-        paddingVertical: 4,
-        borderRadius: 6,
+        height: 22,
+        paddingHorizontal: 8,
+        borderRadius: radii.tag,
         backgroundColor: colors.bg,
-        borderWidth: 1,
-        borderColor: colors.line,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        alignSelf: 'flex-start',
       }}
     >
+      {tone === 'good' ? <Ionicons name="checkmark" size={13} color={colors.fg} /> : null}
       <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: colors.fg }}>
         {label}
       </Text>
@@ -369,11 +378,11 @@ export function Banner({
 }) {
   const { theme } = useTheme()
   const colors = {
-    neutral: { bg: theme.raised, fg: theme.ink2, line: theme.control },
+    neutral: { bg: theme.raised, fg: theme.ink, line: theme.ink2 },
     accent: { bg: theme.accentSoft, fg: theme.ink, line: theme.accent },
     good: { bg: theme.successSoft, fg: theme.ink, line: theme.success },
-    warn: { bg: theme.warningSoft, fg: theme.ink, line: theme.warning },
-    bad: { bg: theme.dangerSoft, fg: theme.ink, line: theme.danger },
+    warn: { bg: theme.warningSoft, fg: theme.warning, line: theme.warning },
+    bad: { bg: theme.dangerSoft, fg: theme.danger, line: theme.danger },
   }[tone]
   const icon = tone === 'bad' ? 'alert-circle' : tone === 'warn' ? 'warning-outline' : 'information-circle-outline'
   return (
@@ -381,18 +390,16 @@ export function Banner({
       style={{
         flexDirection: 'row',
         gap: 10,
-        padding: 12,
-        borderRadius: 12,
+        padding: 14,
+        borderRadius: radii.control,
         backgroundColor: colors.bg,
-        borderLeftWidth: 4,
-        borderLeftColor: colors.line,
       }}
     >
-      <Ionicons name={icon} size={19} color={colors.line} style={{ marginTop: 1 }} />
+      <Ionicons name={icon} size={18} color={colors.line} style={{ marginTop: 2 }} />
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ fontFamily: fonts.sans, fontSize: 16, lineHeight: 24, fontWeight: '600', color: colors.fg }}>{title}</Text>
+        <Text style={{ fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.fg }}>{title}</Text>
         {message ? (
-          <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.fg }}>{message}</Text>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.fg }}>{message}</Text>
         ) : null}
       </View>
     </View>
@@ -413,7 +420,7 @@ export function Disclaimer({ children }: { children: ReactNode }) {
 export function SourceTag({ children }: { children: ReactNode }) {
   const { theme } = useTheme()
   return (
-    <Text style={{ fontFamily: fonts.mono, fontSize: 12, color: theme.ink3 }}>
+    <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: theme.ink3, ...tabular }}>
       {children}
     </Text>
   )
@@ -430,16 +437,13 @@ export function KeyValue({
 }) {
   const { theme } = useTheme()
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 5 }}>
-      <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink2, flex: 1 }}>{label}</Text>
+    <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 4 }}>
+      <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: theme.ink2, width: 104 }}>{label}</Text>
       <Text
-        style={{
-          fontFamily: mono ? fonts.mono : fonts.sans,
-          fontSize: 13,
-          color: theme.ink,
-          flex: 1,
-          textAlign: 'right',
-        }}
+        style={[
+          { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: theme.ink, flex: 1 },
+          mono && tabular,
+        ]}
       >
         {value}
       </Text>
@@ -454,8 +458,8 @@ export function Bullets({ items, tone }: { items: string[]; tone?: 'bad' | 'warn
     <View style={{ gap: 6 }}>
       {items.map((item, index) => (
         <View key={`${index}-${item}`} style={{ flexDirection: 'row', gap: 8 }}>
-          <Text style={{ fontFamily: fonts.mono, fontSize: 13, lineHeight: 19, color }}>•</Text>
-          <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color }}>{item}</Text>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color }}>•</Text>
+          <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color }}>{item}</Text>
         </View>
       ))}
     </View>
@@ -466,12 +470,12 @@ export function ConfidenceBar({ value, warning }: { value: number; warning?: boo
   const { theme } = useTheme()
   const fill = warning ? theme.warning : theme.success
   return (
-    <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.raised, overflow: 'hidden' }}>
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.raised, overflow: 'hidden' }}>
       <View
         style={{
           height: '100%',
           width: `${Math.min(100, Math.max(2, value * 100))}%`,
-          borderRadius: 4,
+          borderRadius: 3,
           backgroundColor: fill,
         }}
       />
@@ -483,9 +487,9 @@ export function EmptyState({ icon, title, text }: { icon: keyof typeof Ionicons.
   const { theme } = useTheme()
   return (
     <View style={{ alignItems: 'center', paddingVertical: 26, gap: 8 }}>
-      <Ionicons name={icon} size={34} color={theme.ink3} />
+      <Ionicons name={icon} size={28} color={theme.ink3} />
       <Text style={{ fontFamily: fonts.sans, fontSize: 16, fontWeight: '600', color: theme.ink }}>{title}</Text>
-      <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink3, textAlign: 'center', maxWidth: 320 }}>
+      <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: theme.ink2, textAlign: 'center', maxWidth: 320 }}>
         {text}
       </Text>
     </View>

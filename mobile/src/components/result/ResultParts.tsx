@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { fonts } from '@/lib/theme'
+import { fonts, radii, tabular } from '@/lib/theme'
 import { useTheme } from '../ThemeProvider'
-import { Badge, Body, Button, Card } from '../ui'
+import { Badge, Body, Button, Card, Eyebrow } from '../ui'
 
 type Tone = 'neutral' | 'accent' | 'good' | 'warn' | 'bad'
 
@@ -18,7 +18,7 @@ export interface ResultAction {
   icon?: keyof typeof Ionicons.glyphMap
 }
 
-/** The first thing a user sees after a result arrives: verdict, key facts, one action. */
+/** The first thing a user sees after a result arrives: a caps label, then a card with the answer and its actions. */
 export function ResultSummary({
   eyebrow,
   title,
@@ -26,8 +26,7 @@ export function ResultSummary({
   badges,
   action,
   footer,
-  icon = 'document-text-outline',
-  tone = 'accent',
+  meta,
 }: {
   eyebrow: string
   title: string
@@ -35,36 +34,44 @@ export function ResultSummary({
   badges?: ResultBadge[]
   action?: ResultAction
   footer?: ReactNode
+  /** Small line under the answer, e.g. "Saved to history · Dec 8, 3:19 PM". */
+  meta?: string | null
+  /** Accepted for older callers; the design keeps the label neutral. */
   icon?: keyof typeof Ionicons.glyphMap
   tone?: Tone
 }) {
   const { theme } = useTheme()
-  const accent = theme[tone === 'good' ? 'success' : tone === 'warn' ? 'warning' : tone === 'bad' ? 'danger' : 'accent']
 
   return (
-    <Card style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Ionicons name={icon} size={16} color={accent} />
-        <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '700', color: accent }}>
-          {eyebrow.toUpperCase()}
+    <View style={{ gap: 12 }}>
+      <Eyebrow>{eyebrow}</Eyebrow>
+      <Card style={{ gap: 10 }}>
+        <Text style={{ fontFamily: fonts.sans, fontSize: 20, fontWeight: '600', lineHeight: 28, color: theme.ink }}>
+          {title}
         </Text>
-      </View>
-      <Text style={{ fontFamily: fonts.sans, fontSize: 21, fontWeight: '700', lineHeight: 28, color: theme.ink }}>
-        {title}
-      </Text>
-      {subtitle ? <Body muted>{subtitle}</Body> : null}
-      {badges?.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {badges.map((badge, index) => (
-            <Badge key={`${badge.label}-${index}`} label={badge.label} tone={badge.tone} />
-          ))}
-        </View>
-      ) : null}
-      {action ? (
-        <Button label={action.label} onPress={action.onPress} icon={action.icon} variant="primary" compact />
-      ) : null}
-      {footer}
-    </Card>
+        {subtitle ? <Body muted>{subtitle}</Body> : null}
+        {badges?.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {badges.map((badge, index) => (
+              <Badge key={`${badge.label}-${index}`} label={badge.label} tone={badge.tone} />
+            ))}
+          </View>
+        ) : null}
+        {meta ? (
+          <Text style={{ fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: theme.ink2, ...tabular }}>{meta}</Text>
+        ) : null}
+        {action || footer ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 }}>
+            {action ? (
+              <View style={{ flexGrow: 1 }}>
+                <Button label={action.label} onPress={action.onPress} icon={action.icon} compact />
+              </View>
+            ) : null}
+            {footer ? <View style={{ flexGrow: 1 }}>{footer}</View> : null}
+          </View>
+        ) : null}
+      </Card>
+    </View>
   )
 }
 
@@ -105,7 +112,7 @@ export function DetailSection({
           },
         ]}
       >
-        <Ionicons name={icon} size={18} color={theme.accent} />
+        <Ionicons name={icon} size={18} color={theme.ink2} />
         <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 15, fontWeight: '600', color: theme.ink }}>
           {title}
         </Text>
@@ -236,8 +243,8 @@ export function ResultError({
   return (
     <Card>
       <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 12 }}>
-        <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: tone.bg, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name={copy.icon} size={24} color={tone.fg} />
+        <View style={{ width: 40, height: 40, borderRadius: radii.control, backgroundColor: tone.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name={copy.icon} size={20} color={tone.fg} />
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={{ fontFamily: fonts.sans, fontSize: 18, lineHeight: 24, fontWeight: '600', color: theme.ink }}>

@@ -6,25 +6,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { router, useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
-  Animated,
   BackHandler,
   Image,
   Linking,
-  PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { FeatureGrid } from '@/components/FeatureGrid'
+import { FEATURE_ORDER, ListCard } from '@/components/FeatureGrid'
 import { useTheme } from '@/components/ThemeProvider'
+import { Banner, Button, Eyebrow } from '@/components/ui'
 import { FEATURES, type Feature } from '@/lib/history'
 import { handOffPhoto, pickPhotos, preparePhoto, type Photo } from '@/lib/photos'
-import { fonts } from '@/lib/theme'
+import { fonts, radii } from '@/lib/theme'
 
 const DARK = '#0b0f17'
 const WHITE = '#ffffff'
@@ -123,6 +123,10 @@ export default function CameraScreen() {
   const granted = !!permission?.granted
   const live = stage === 'camera' && focused && granted
 
+  if (stage === 'choose' && photo) {
+    return <ChooseScreen photo={photo} busy={busy} error={error} onSelect={choose} onRetake={retake} onGallery={fromGallery} />
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: DARK }}>
       {live ? (
@@ -205,7 +209,7 @@ export default function CameraScreen() {
                 accessibilityLabel="Your photo"
                 style={{
                   flex: 1,
-                  borderRadius: 16,
+                  borderRadius: radii.card,
                   backgroundColor: 'rgba(255,255,255,0.06)',
                 }}
               />
@@ -305,7 +309,7 @@ export default function CameraScreen() {
               flexDirection: 'row',
               gap: 8,
               padding: 12,
-              borderRadius: 12,
+              borderRadius: radii.control,
               backgroundColor: 'rgba(180,35,24,0.85)',
             }}
           >
@@ -378,136 +382,155 @@ export default function CameraScreen() {
           </View>
         ) : null}
 
-        {stage === 'choose' ? <ChooseSheet onSelect={choose} onRetake={retake} /> : null}
       </View>
     </View>
   )
 }
 
-function ChooseSheet({ onSelect, onRetake }: { onSelect: (key: Feature) => void; onRetake: () => void }) {
+const CTA: Record<Feature, string> = {
+  caption: 'Describe photo',
+  prescription: 'Read prescription',
+  'product-label': 'Check this label',
+  plants: 'Name this plant',
+}
+
+/** After a photo is taken: the photo, Gallery / Take a photo, the four checks as a radio list, one primary button. */
+function ChooseScreen({
+  photo,
+  busy,
+  error,
+  onSelect,
+  onRetake,
+  onGallery,
+}: {
+  photo: Photo
+  busy: boolean
+  error: string | null
+  onSelect: (key: Feature) => void
+  onRetake: () => void
+  onGallery: () => void
+}) {
   const { theme } = useTheme()
   const insets = useSafeAreaInsets()
-  const [drag] = useState(() => new Animated.Value(0))
-  // Swipe the sheet down to go back to the camera.
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
-        onPanResponderMove: (_, g) => drag.setValue(Math.max(0, g.dy)),
-        onPanResponderRelease: (_, g) => {
-          if (g.dy > 80 || g.vy > 0.8) {
-            Animated.timing(drag, {
-              toValue: 600,
-              duration: 160,
-              useNativeDriver: true,
-            }).start(() => onRetake())
-          } else {
-            Animated.spring(drag, {
-              toValue: 0,
-              useNativeDriver: true,
-            }).start()
-          }
-        },
-        onPanResponderTerminate: () => Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start(),
-      }),
-    [drag, onRetake],
-  )
+  const [picked, setPicked] = useState<Feature>('caption')
   return (
-    <Animated.View
-      {...pan.panHandlers}
-      style={{
-        transform: [{ translateY: drag }],
-        gap: 16,
-        padding: 16,
-        paddingBottom: insets.bottom + 16,
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
-        backgroundColor: theme.page,
-      }}
-    >
-      <View
-        accessibilityHint="Swipe down to go back to the camera"
-        style={{
-          alignSelf: 'stretch',
-          alignItems: 'center',
-          paddingVertical: 6,
-          marginVertical: -6,
-        }}
-      >
-        <View
-          style={{
-            width: 40,
-            height: 4,
-            borderRadius: 2,
-            backgroundColor: theme.control,
-            opacity: 0.6,
-          }}
-        />
-      </View>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <Text
-          style={{
-            flex: 1,
-            fontFamily: fonts.sans,
-            fontSize: 19,
-            lineHeight: 26,
-            fontWeight: '600',
-            color: theme.ink,
-          }}
-        >
-          What do you want to scan?
-        </Text>
+    <View style={{ flex: 1, backgroundColor: theme.page, paddingTop: insets.top }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, minHeight: 56 }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Retake photo"
+          accessibilityLabel="Back to camera"
           onPress={onRetake}
-          style={({ pressed }) => ({
-            minHeight: 44,
-            paddingHorizontal: 12,
-            borderRadius: 999,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            backgroundColor: pressed ? theme.raised : theme.card,
-            borderWidth: 1,
-            borderColor: theme.control,
-          })}
+          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Ionicons name="refresh" size={16} color={theme.ink2} />
-          <Text
-            style={{
-              fontFamily: fonts.sans,
-              fontSize: 14,
-              fontWeight: '600',
-              color: theme.ink,
-            }}
-          >
-            Retake
-          </Text>
+          <Ionicons name="chevron-back" size={24} color={theme.ink} />
         </Pressable>
-      </View>
-      <FeatureGrid onSelect={onSelect} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Ionicons name="lock-closed-outline" size={16} color={theme.ink3} />
-        <Text
-          style={{
-            flex: 1,
-            fontFamily: fonts.sans,
-            fontSize: 12,
-            lineHeight: 16,
-            color: theme.ink3,
-          }}
-        >
-          Your photo is only sent to check it. Saved scans stay on this phone.
+        <Text style={{ fontFamily: fonts.sans, fontSize: 22, lineHeight: 28, fontWeight: '600', color: theme.ink }}>
+          Scan a photo
         </Text>
       </View>
-    </Animated.View>
+
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 16 }}>
+        <View style={{ aspectRatio: 4 / 3, borderRadius: radii.card, backgroundColor: theme.raised, overflow: 'hidden' }}>
+          <Image source={{ uri: photo.uri }} resizeMode="contain" accessibilityLabel="Your photo" style={{ flex: 1 }} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Remove photo"
+            onPress={onRetake}
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              width: 36,
+              height: 36,
+              borderRadius: radii.control,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(20,25,31,0.72)',
+            }}
+          >
+            <Ionicons name="close" size={20} color={WHITE} />
+          </Pressable>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Button label="Gallery" icon="image-outline" onPress={onGallery} disabled={busy} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button label="Take a photo" icon="camera-outline" onPress={onRetake} disabled={busy} />
+          </View>
+        </View>
+
+        {error ? <Banner tone="bad" title={error} /> : null}
+
+        <View style={{ gap: 12 }}>
+          <Eyebrow>What should we check?</Eyebrow>
+          <ListCard>
+            {FEATURE_ORDER.map((key) => {
+              const on = picked === key
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setPicked(key)}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                    minHeight: 64,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    backgroundColor: pressed ? theme.raised : 'transparent',
+                  })}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ fontFamily: fonts.sans, fontSize: 16, fontWeight: '600', color: theme.ink }}>
+                      {FEATURES[key].label}
+                    </Text>
+                    <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: theme.ink2 }}>
+                      {FEATURES[key].text}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: 11,
+                      borderWidth: on ? 2 : 1.5,
+                      borderColor: on ? theme.accent : theme.ink3,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} /> : null}
+                  </View>
+                </Pressable>
+              )
+            })}
+          </ListCard>
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name="lock-closed-outline" size={16} color={theme.ink3} />
+          <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: theme.ink2 }}>
+            Your photo is only sent to check it.
+          </Text>
+        </View>
+      </ScrollView>
+
+      <View
+        style={{
+          padding: 16,
+          paddingBottom: insets.bottom + 16,
+          borderTopWidth: 1,
+          borderTopColor: theme.hairline,
+          backgroundColor: theme.card,
+        }}
+      >
+        <Button label={CTA[picked]} icon="arrow-forward" variant="primary" onPress={() => onSelect(picked)} disabled={busy} />
+      </View>
+    </View>
   )
 }
 
@@ -531,7 +554,7 @@ function Corners() {
             left: 0,
             borderTopWidth: w,
             borderLeftWidth: w,
-            borderTopLeftRadius: 16,
+            borderTopLeftRadius: radii.card,
           },
         ]}
       />
@@ -543,7 +566,7 @@ function Corners() {
             right: 0,
             borderTopWidth: w,
             borderRightWidth: w,
-            borderTopRightRadius: 16,
+            borderTopRightRadius: radii.card,
           },
         ]}
       />
@@ -555,7 +578,7 @@ function Corners() {
             left: 0,
             borderBottomWidth: w,
             borderLeftWidth: w,
-            borderBottomLeftRadius: 16,
+            borderBottomLeftRadius: radii.card,
           },
         ]}
       />
@@ -567,7 +590,7 @@ function Corners() {
             right: 0,
             borderBottomWidth: w,
             borderRightWidth: w,
-            borderBottomRightRadius: 16,
+            borderBottomRightRadius: radii.card,
           },
         ]}
       />
@@ -665,8 +688,8 @@ function DarkButton({
       onPress={onPress}
       style={({ pressed }) => ({
         flex: 1,
-        minHeight: 52,
-        borderRadius: 8,
+        minHeight: 48,
+        borderRadius: radii.control,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',

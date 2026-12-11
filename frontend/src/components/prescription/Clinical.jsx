@@ -54,7 +54,7 @@ export function MedicineCodes({ med }) {
           <span className="text-ink-2">RxNorm</span>
           {codes.map((c) => (
             <span key={c.rxcui}>
-              <span className="font-mono">{c.rxcui}</span> <span className="text-ink-2">{c.name}</span>
+              <span className="tabular-nums">{c.rxcui}</span> <span className="text-ink-2">{c.name}</span>
             </span>
           ))}
         </p>
@@ -84,7 +84,7 @@ export function ClinicalSummary({ diagnoses = [], allergies = {} }) {
                 {d.icd10 ? (
                   <span className="text-ink-2">
                     {' '}
-                    · ICD-10 <span className="font-mono">{d.icd10.code}</span> {d.icd10.description}
+                    · ICD-10 <span className="tabular-nums">{d.icd10.code}</span> {d.icd10.description}
                   </span>
                 ) : (
                   <span className="text-ink-2"> · no ICD-10 code found</span>
@@ -204,7 +204,7 @@ export function ReviewPanel({ result, picks, onReviewed }) {
             <label key={d.text} className="flex items-center gap-2">
               <input type="checkbox" checked={!dxRemoved[i]} onChange={(e) => setDxRemoved((r) => ({ ...r, [i]: !e.target.checked }))} />
               {d.text}
-              {d.icd10 && <span className="font-mono text-xs text-ink-2">{d.icd10.code}</span>}
+              {d.icd10 && <span className="tabular-nums text-xs text-ink-2">{d.icd10.code}</span>}
             </label>
           ))}
         </fieldset>

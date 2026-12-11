@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { ReactNode, useState } from 'react'
 import { Alert, Image, Pressable, Text, View } from 'react-native'
 import { Photo, pickPhotos } from '@/lib/photos'
-import { fonts } from '@/lib/theme'
+import { fonts, radii } from '@/lib/theme'
 import { useTheme } from './ThemeProvider'
 import { Body } from './ui'
 
@@ -44,14 +44,14 @@ export function PickActions({
   const actions = [
     {
       source: 'library' as const,
-      icon: 'images-outline' as const,
-      label: 'Choose from gallery',
+      icon: 'image-outline' as const,
+      label: 'Gallery',
       accessibilityLabel: 'Choose photo from gallery',
       isFilled: false,
     },
     {
       source: 'camera' as const,
-      icon: 'camera' as const,
+      icon: 'camera-outline' as const,
       label: 'Take a photo',
       accessibilityLabel: 'Take a photo with camera',
       isFilled: fillCamera,
@@ -59,7 +59,7 @@ export function PickActions({
   ]
 
   return (
-    <View style={{ flexDirection: 'row', gap: 10 }}>
+    <View style={{ flexDirection: 'row', gap: 8 }}>
       {actions.map((action) => {
         const isFilled = action.isFilled
         return (
@@ -77,8 +77,8 @@ export function PickActions({
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 7,
-                borderRadius: 12,
+                gap: 8,
+                borderRadius: radii.control,
                 borderWidth: isFilled ? 0 : 1,
                 borderColor: tones.border,
                 backgroundColor: isFilled ? tones.bgFilled : pressed ? theme.raised : theme.card,
@@ -91,13 +91,13 @@ export function PickActions({
             <Ionicons
               name={action.icon}
               size={18}
-              color={isFilled ? tones.textFilled : tones.accent}
+              color={isFilled ? tones.textFilled : theme.ink}
             />
             <Text
               numberOfLines={1}
               style={{
                 fontFamily: fonts.sans,
-                fontSize: 13,
+                fontSize: 15,
                 fontWeight: '600',
                 color: isFilled ? tones.textFilled : theme.ink,
                 flexShrink: 1,
@@ -120,7 +120,6 @@ export function PhotoField({
   disabled,
   hidePreview = false,
   fillCamera = false,
-  emptyIllustration,
   emptyTitle,
   emptySubtitle,
 }: {
@@ -130,6 +129,7 @@ export function PhotoField({
   disabled?: boolean
   hidePreview?: boolean
   fillCamera?: boolean
+  /** No longer drawn: the design uses a plain grey photo area. Kept so callers still compile. */
   emptyIllustration?: ReactNode
   emptyTitle?: string
   emptySubtitle?: string
@@ -138,35 +138,14 @@ export function PhotoField({
 
 
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 12 }}>
       {photo && !hidePreview ? (
-        <View style={{ borderRadius: 20, overflow: 'hidden' }}>
+        <View style={{ borderRadius: radii.media, overflow: 'hidden' }}>
           <Image
             source={{ uri: photo.uri }}
-            style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 20, backgroundColor: theme.raised }}
-            resizeMode="cover"
+            style={{ width: '100%', aspectRatio: 4 / 3, backgroundColor: theme.raised }}
+            resizeMode="contain"
           />
-          {/* Photo selected pill */}
-          <View
-            style={{
-              position: 'absolute',
-              bottom: 12,
-              left: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              paddingHorizontal: 12,
-              paddingVertical: 6,
-              borderRadius: 14,
-              backgroundColor: 'rgba(0,0,0,0.65)',
-            }}
-          >
-            <Ionicons name="image-outline" size={15} color="#FFFFFF" />
-            <Text style={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: '600', color: '#FFFFFF' }}>
-              Photo selected
-            </Text>
-          </View>
-
           {/* Remove close button */}
           <Pressable
             accessibilityRole="button"
@@ -176,42 +155,36 @@ export function PhotoField({
             hitSlop={8}
             style={({ pressed }) => ({
               position: 'absolute',
-              top: 10,
-              right: 10,
-              width: 32,
-              height: 32,
-              borderRadius: 16,
+              top: 8,
+              right: 8,
+              width: 36,
+              height: 36,
+              borderRadius: radii.control,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: pressed ? 'rgba(0,0,0,0.9)' : 'rgba(0,0,0,0.7)',
+              backgroundColor: pressed ? 'rgba(20,25,31,0.9)' : 'rgba(20,25,31,0.72)',
             })}
           >
-            <Ionicons name="close" size={18} color="#FFFFFF" />
+            <Ionicons name="close" size={20} color="#FFFFFF" />
           </Pressable>
         </View>
-      ) : !photo && (emptyIllustration || emptyTitle) ? (
+      ) : !photo && !hidePreview ? (
         <View
           style={{
-            borderWidth: 1.5,
-            borderStyle: 'dashed',
-            borderColor: theme.control,
-            backgroundColor: theme.card,
-            borderRadius: 14,
-            paddingVertical: 24,
-            paddingHorizontal: 16,
+            aspectRatio: 4 / 3,
+            backgroundColor: theme.raised,
+            borderRadius: radii.media,
+            paddingHorizontal: 24,
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 6,
+            gap: 4,
           }}
         >
-          {emptyIllustration}
-          {emptyTitle ? (
-            <Text style={{ fontFamily: fonts.sans, fontSize: 16, fontWeight: '600', color: theme.ink, marginTop: 4 }}>
-              {emptyTitle}
-            </Text>
-          ) : null}
+          <Text style={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: emptyTitle ? '600' : '400', color: emptyTitle ? theme.ink : theme.ink2 }}>
+            {emptyTitle ?? 'Photo'}
+          </Text>
           {emptySubtitle ? (
-            <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: theme.ink2, textAlign: 'center' }}>
+            <Text style={{ fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: theme.ink2, textAlign: 'center' }}>
               {emptySubtitle}
             </Text>
           ) : null}
@@ -262,7 +235,7 @@ export function PhotoStrip({
       {photos.length > 0 ? (
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
           {displayPhotos.map((photo, index) => (
-            <View key={photo.uri} style={{ flex: 1, aspectRatio: 1, borderRadius: 14, overflow: 'hidden' }}>
+            <View key={photo.uri} style={{ flex: 1, aspectRatio: 1, borderRadius: radii.media, overflow: 'hidden' }}>
               <Image
                 source={{ uri: photo.uri }}
                 style={{ width: '100%', height: '100%', backgroundColor: theme.raised }}
@@ -280,7 +253,7 @@ export function PhotoStrip({
                   right: 4,
                   width: 28,
                   height: 28,
-                  borderRadius: 14,
+                  borderRadius: radii.tag,
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: pressed ? 'rgba(0,0,0,0.9)' : 'rgba(0,0,0,0.65)',
@@ -295,7 +268,7 @@ export function PhotoStrip({
               style={{
                 flex: 1,
                 aspectRatio: 1,
-                borderRadius: 14,
+                borderRadius: radii.media,
                 backgroundColor: theme.raised,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -320,7 +293,7 @@ export function PhotoStrip({
 export function MonoLabel({ children }: { children: string }) {
   const { theme } = useTheme()
   return (
-    <View style={{ backgroundColor: theme.raised, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
+    <View style={{ backgroundColor: theme.raised, borderRadius: radii.tag, paddingHorizontal: 8, paddingVertical: 3 }}>
       <Body muted>{children}</Body>
     </View>
   )
