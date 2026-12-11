@@ -78,12 +78,12 @@ export default function PhotoPicker({ hasPhoto, onFile, onClear, children, disab
           JPG, PNG or WebP · <span className="whitespace-nowrap">up to 10 MB</span>
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Button onClick={() => inputRef.current?.click()} disabled={disabled}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Button className="w-full !px-3 text-sm whitespace-nowrap" onClick={() => inputRef.current?.click()} disabled={disabled}>
           <FolderOpen strokeWidth={1.75} aria-hidden="true" />
           Gallery
         </Button>
-        <Button onClick={() => inputRef.current?.click()} disabled={disabled} aria-label={label}>
+        <Button className="w-full !px-3 text-sm whitespace-nowrap" onClick={() => inputRef.current?.click()} disabled={disabled} aria-label={label}>
           <Camera strokeWidth={1.75} aria-hidden="true" />
           Take a photo
         </Button>
