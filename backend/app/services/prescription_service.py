@@ -26,6 +26,7 @@ from model.prescription.clinical import cross_check  # noqa: E402
 from model.prescription.dosage import normalize as normalize_dosage, validate as validate_dosage  # noqa: E402
 from model.prescription.medicine_db import get_index  # noqa: E402
 from model.prescription.pipeline import PrescriptionPipeline  # noqa: E402
+from model.prescription_gemini import GeminiPrescriptionPipeline, engine as rx_engine  # noqa: E402
 from model.prescription.rxnorm import map_all as rxnorm_map_all  # noqa: E402
 from model.prescription.schemas import PrescriptionResult  # noqa: E402
 
@@ -43,7 +44,13 @@ class PrescriptionService:
     def __init__(self, pipeline: Optional[PrescriptionPipeline] = None) -> None:
         index = get_index()   # medicine dataset, loaded once (cached index, ~1 s)
         self.medicine_db = f"{len(index.rows)} medicines, {len(index.known)} known brands" if index else "unavailable"
-        self.pipeline = pipeline or PrescriptionPipeline()
+        # Demo mode: Gemini reads the handwriting (PRESCRIPTION_ENGINE=gemini, or a GEMINI_API_KEY is set).
+        # PRESCRIPTION_ENGINE=ocr goes back to the standard pipeline. See model/prescription_gemini.
+        if pipeline is None and rx_engine() == "gemini":
+            self.pipeline = GeminiPrescriptionPipeline()
+            log.info("prescription engine: Gemini")
+        else:
+            self.pipeline = pipeline or PrescriptionPipeline()
         self._run_lock = threading.Lock()
         self._drafts: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
         self._lock = threading.Lock()
