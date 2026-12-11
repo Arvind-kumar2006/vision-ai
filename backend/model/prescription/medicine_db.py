@@ -399,6 +399,17 @@ def _candidate(row: Dict[str, Any], brand_score: float, variant_score: float) ->
             "pack_size": row.get("pack_size")}
 
 
+def _sums_to(q_strengths: set, row_strengths: set) -> bool:
+    """'625' written for a 500 mg + 125 mg combination (Augmentin / Amoxiclav 625): the total of the parts."""
+    if len(row_strengths) < 2:
+        return False
+    try:
+        total = sum(float(x) for x in row_strengths)
+    except ValueError:
+        return False
+    return any(re.fullmatch(r"\d+(?:\.\d+)?", q) and abs(float(q) - total) < 1e-6 for q in q_strengths)
+
+
 def _best_variant(index: MedicineIndex, brand: str, q_strengths: set, q_form: Optional[str],
                   q_words: set) -> Tuple[Dict[str, Any], float, bool]:
     """Pick the brand's variant with the highest strength/form bonus. Returns (row, bonus, strength_ok)."""
@@ -407,7 +418,7 @@ def _best_variant(index: MedicineIndex, brand: str, q_strengths: set, q_form: Op
         row = index.rows[i]
         bonus, ok = 0.0, True
         if q_strengths and row["strengths"]:
-            if q_strengths & row["strengths"]:
+            if q_strengths & row["strengths"] or _sums_to(q_strengths, row["strengths"]):
                 bonus += STRENGTH_BONUS
             else:
                 bonus += STRENGTH_PENALTY
@@ -937,6 +948,9 @@ def match_all(medicines: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Li
         alternatives = [a for a in (item.get("alternatives") or []) if a and a not in parts]
         names = parts + alternatives
         strength = item.get("strength") if STRENGTH_UNIT.search(str(item.get("strength") or "")) else None
+        # a bare number written as the strength ("Cefix 200", "Pan 40"): product names carry it without a unit
+        if not strength and re.fullmatch(r"\d{2,4}(?:\.\d+)?", str(item.get("strength") or "").strip()):
+            strength = str(item["strength"]).strip()
         # the written form ("gum paint", "syrup") narrows the variant like the strength does
         form = item.get("form")
         strength = " ".join(x for x in (strength, form) if x) or None

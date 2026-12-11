@@ -45,7 +45,7 @@ class PrescriptionService:
         index = get_index()   # medicine dataset, loaded once (cached index, ~1 s)
         self.medicine_db = f"{len(index.rows)} medicines, {len(index.known)} known brands" if index else "unavailable"
         # Demo mode: Gemini reads the handwriting (PRESCRIPTION_ENGINE=gemini, or a GEMINI_API_KEY is set).
-        # PRESCRIPTION_ENGINE=ocr goes back to the standard pipeline. See model/prescription_gemini.
+        # PRESCRIPTION_ENGINE=ocr goes back to the standard pipeline. See model/prescription_fallBack.
         if pipeline is None and rx_engine() == "gemini":
             self.pipeline = GeminiPrescriptionPipeline()
             log.info("prescription engine: Gemini")

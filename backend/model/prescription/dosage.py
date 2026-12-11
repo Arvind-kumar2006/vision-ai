@@ -53,6 +53,8 @@ SLOT_NAMES = ["morning", "afternoon", "night"]
 PLAIN_GRID = re.compile(r"(?<![\d/.])([0-9½])\s*[-–—]\s*([0-9½])\s*[-–—]\s*([0-9½])(?![\d/.])")
 UNIT_NAMES = {"tab": "tablet", "tablet": "tablet", "cap": "capsule", "capsule": "capsule", "ml": "ml", "tsp": "teaspoon",
               "drop": "drop", "puff": "puff", "sachet": "sachet"}
+# "1x1x1" / "1×0×1": a grid written with x between the slots (x is a separator here, not "skip")
+X_GRID = re.compile(r"(?<![\d/.])([0-9½])\s*[x×]\s*([0-9½])\s*[x×]\s*([0-9½])(?![\d/.])", re.I)
 TIMES = {1: "once a day", 2: "twice a day", 3: "three times a day", 4: "four times a day"}
 
 
@@ -78,6 +80,12 @@ def normalize(text: str, form: Optional[str] = None) -> Dict[str, Any]:
                     "drop": None, "inhaler": "inhaled"}.get(kind or "", "by mouth" if kind else None)
 
     plain = PLAIN_GRID.search(t)
+    xg = None if plain else X_GRID.search(t)
+    xd = None
+    if xg and re.match(r"\s*(?:d|days?|dys|w|wks?|weeks?)\b", t[xg.end():], re.I):
+        xd, xg = xg, None   # "1x3x3 days": 1 dose, 3 times a day, for 3 days
+    if xg and not plain and any(g != "0" for g in xg.groups()):
+        plain = xg
     slots = "-".join(plain.groups()) if plain and any(g != "0" for g in plain.groups()) else slot_code(t)
     if slots:
         vals = [float(v) if re.fullmatch(r"\d+(?:\.\d+)?", v) else (0.5 if v in ("½",) else 0) for v in slots.split("-")]
@@ -93,6 +101,10 @@ def normalize(text: str, form: Optional[str] = None) -> Dict[str, Any]:
                 out["frequency_per_day"] = n if n else out["frequency_per_day"]
                 out["special"] = special
                 break
+    if xd and not out["frequency_per_day"] and xd.group(2).isdigit() and 1 <= int(xd.group(2)) <= 4:
+        out["frequency_per_day"] = int(xd.group(2))
+        if xd.group(1).isdigit() and 0 < int(xd.group(1)) <= 4:
+            out["_slot_qty"] = float(xd.group(1))
     if AS_NEEDED.search(t):
         out["as_needed"] = True
     for rx, label, code in WHEN:
