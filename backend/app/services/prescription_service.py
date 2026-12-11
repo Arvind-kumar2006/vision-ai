@@ -26,7 +26,7 @@ from model.prescription.clinical import cross_check  # noqa: E402
 from model.prescription.dosage import normalize as normalize_dosage, validate as validate_dosage  # noqa: E402
 from model.prescription.medicine_db import get_index  # noqa: E402
 from model.prescription.pipeline import PrescriptionPipeline  # noqa: E402
-from model.prescription_gemini import GeminiPrescriptionPipeline, engine as rx_engine  # noqa: E402
+from model.prescription_fallBack import GeminiPrescriptionPipeline, engine as rx_engine  # noqa: E402
 from model.prescription.rxnorm import map_all as rxnorm_map_all  # noqa: E402
 from model.prescription.schemas import PrescriptionResult  # noqa: E402
 

@@ -7,8 +7,8 @@ import numpy as np
 
 from model.prescription import pipeline as rx_pipeline
 from model.prescription import vision as rx_vision
-from model.prescription_gemini import client, engine
-from model.prescription_gemini.pipeline import GeminiPrescriptionPipeline, GeminiReader
+from model.prescription_fallBack import client, engine
+from model.prescription_fallBack.pipeline import GeminiPrescriptionPipeline, GeminiReader
 
 IMG = np.full((400, 300, 3), 255, np.uint8)
 ROWS = [{"text": "Tab Pan D"}]
