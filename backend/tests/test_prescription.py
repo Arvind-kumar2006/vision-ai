@@ -213,6 +213,17 @@ class RedactionTests(unittest.TestCase):
         kept, _ = lines_for_ai(rows)
         self.assertEqual([r["text"] for r in kept], ["X flagyl 400 101", "Tab Dotin M", "Tab Pan 40"])
 
+    def test_printed_form_treatment_heading_and_labels(self):
+        # A printed form: "Tb." is misread so no "Tab" marker is found; "Doctor's Notes" shares a medicine row.
+        def row(*boxes):
+            return {"text": " ".join(boxes), "confidence": 0.8, "boxes": [{"text": b} for b in boxes]}
+        rows = [row("Investigations xray done"), row("Treatment:(BLCKLeor)y", "Inj TT 0.5cc"),
+                row("Bb. panDixsd"), row("Doctor's Notes / Reference :", "Th. Ceon cox lod"),
+                row("Poxidon outmit"), row("Health Education : sugar to be taken"),
+                row("Follow-up Advice :"), row("Review SOS if pain")]
+        sent = [r["text"] for r in lines_for_ai(rows)[0]]
+        self.assertEqual(sent, ["Inj TT 0.5cc", "Bb. panDixsd", "Th. Ceon cox lod", "Poxidon outmit"])
+
     def test_safety_net_recovers_strong_unprefixed_medicine_name(self):
         from model.prescription.extract import strong_entries
         rows = [{"text": "X flagyl 400 101", "confidence": 0.6}]

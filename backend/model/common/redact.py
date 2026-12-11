@@ -43,7 +43,8 @@ PERSONAL = re.compile(
 SECTION_END = re.compile(
     r"^\W*(?:dr\b\.?|regd\b|reg\.?\s*no\b|signature\b|sign\b|in\s+(?:case\s+of\s+)?emergency\b|emergency\b|"
     r"plot\s*(?:no\b|#)|address\b|consultant\b|regn\b|tel\b|telephone\b|phone\b|mobile\b|e-?mail\b|"
-    r"please\s+bring|facility\s+available|rest\s+for\b)"
+    r"please\s+bring|facility\s+available|rest\s+for\b|"
+    r"health\s*education\b|follow[\s-]*up\s*(?:advice\b|:)|investigations?\s*:?\s*$)"   # printed form headings
     r"|\b\d{5}[-\s]?\d{5}\b|\b\d{3,4}[-\s]\d{7,8}\b|\b[\w.]+@[\w.]+\.\w+\b",   # phone, landline, e-mail anywhere
     re.I)
 # Clinical history: markers, relations, events, common diagnoses and their abbreviations.
@@ -57,6 +58,13 @@ CLINICAL_EXACT = {
 CLINICAL_LONG = ["schizophrenia", "depression", "bipolar", "psychosis", "epilepsy", "hypertension", "diabetes",
                  "hypothyroidism", "hyperthyroidism", "dementia", "parkinson", "migraine", "asthma", "tuberculosis",
                  "expired", "diagnosis", "history", "chronic", "grandmother", "grandfather", "relieved"]
+# Printed headings of a prescription form ("Treatment : (in BLOCK Letters)", "Doctor's Notes / Reference :").
+# The handwriting is written beside them in the same row, so the label box is dropped and the rest is kept.
+FORM_LABEL = re.compile(
+    r"^\W*(?:treatment|doctor'?s?\s*notes?(?:\s*/\s*reference)?|reference)\s*:?\s*(?:\([^)]*\)?\S*)?\W*",
+    re.I)
+# A printed "Treatment" / "Rx" heading starts the medicine section even when no line has "Tab" / "Cap".
+TREATMENT_HEAD = re.compile(r"^\W*(?:treatment|rx|℞)\b", re.I)
 ALLERGY_WORDS = ("allergic", "allergy", "allergies", "intolerant")
 # A row that continues an allergy list: comma separated names, or a name list ending in a full stop.
 ALLERGY_LIST_ROW = re.compile(r",|[A-Za-z]{3,}\s*\.(?:\s|$)")
@@ -145,6 +153,22 @@ def _without_clinical(row: Dict[str, Any]) -> Dict[str, Any] | None:
             "boxes": kept, "_src": row}
 
 
+def _without_form_label(row: Dict[str, Any]) -> Dict[str, Any] | None:
+    """The row without a leading printed form label ("Doctor's Notes / Reference :"); None if only the label."""
+    boxes = row.get("boxes")
+    if not boxes:
+        rest = FORM_LABEL.sub("", row["text"], count=1).strip()
+        return row if rest == row["text"].strip() else ({**row, "text": rest} if rest else None)
+    first = FORM_LABEL.sub("", boxes[0]["text"], count=1).strip()
+    if first == boxes[0]["text"].strip():
+        return row
+    kept = ([{**boxes[0], "text": first, "raw": first}] if first else []) + list(boxes[1:])
+    if not kept:
+        return None
+    return {**row, "text": " ".join(b["text"] for b in kept), "raw": " ".join(b.get("raw", b["text"]) for b in kept),
+            "boxes": kept, "_src": row.get("_src", row)}
+
+
 def lines_for_ai(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
     """(prescription-body rows without personal/clinical details, number withheld).
 
@@ -157,6 +181,17 @@ def lines_for_ai(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]
     used = [r for r in rows if r.get("used", True) and str(r.get("text") or "").strip()]
     if not used:
         return [], 0
+    total = len(used)
+    # A printed "Treatment :" heading starts the section; printed labels are dropped from their rows
+    head_start = next((i for i, r in enumerate(used) if TREATMENT_HEAD.search(r["text"])), None)
+    stripped = [_without_form_label(r) for r in used]
+    if head_start is not None:
+        head_start -= sum(1 for r in stripped[:head_start] if r is None)
+    used = [r for r in stripped if r is not None]
+    if not used:
+        return [], total
+    if head_start is not None and head_start >= len(used):
+        head_start = None
 
     marker_start = next((i for i, r in enumerate(used) if MEDICINE_START.search(r["text"])), None)
     personal_rows = [i for i, r in enumerate(used) if PERSONAL.search(r["text"])]
@@ -167,10 +202,10 @@ def lines_for_ai(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]
     evidence = [i for i, r in enumerate(used)
                 if not PERSONAL.search(r["text"]) and not is_clinical(r["text"]) and not above_patient(i) and
                 (PRESCRIPTION_EVIDENCE.search(r["text"]) or _known_medicine_row(r["text"]))]
-    starts = [i for i in (marker_start, *evidence) if i is not None]
+    starts = [i for i in (marker_start, head_start, *evidence) if i is not None]
     start = min(starts) if starts else None
     if start is None:
-        return [], len(used)
+        return [], total
 
     kept: List[Dict[str, Any]] = []
     allergy_rows = 0                    # > 0 while inside an "allergic to: A, B, / C, D." list
@@ -192,4 +227,4 @@ def lines_for_ai(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]
         clean = _without_clinical(r)         # clinical notes first (they share words like "yrs", "c/o") ...
         if clean is not None and not PERSONAL.search(clean["text"]):   # ... then any personal detail: whole line
             kept.append(clean)
-    return kept, len(used) - len(kept)
+    return kept, total - len(kept)
