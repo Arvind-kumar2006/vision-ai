@@ -227,6 +227,43 @@ def ocr_corrected(vision_meds: List[Dict[str, Any]], med_rows: List[Dict[str, An
     return out
 
 
+# Short names doctors write for a generic, which the brand dictionary would otherwise fuzzy-match to an unrelated
+# brand ("TT" -> "Tmt 40mg"). The whole name only, and after merge_vision, so "Tetanus Toxoid" is never paired
+# with an unrelated OCR line by spelling.
+ABBREVIATIONS = {"tt": "Tetanus Toxoid", "pcm": "Paracetamol"}
+
+
+def _abbreviation(name: str, form: Optional[str] = None) -> Optional[str]:
+    """The full name for a short written name ("TT", "Inj. TT 0.5cc", "PCM"), else None. A handwritten "TT" is often
+    read "IT"; no injection is called IT, so an injection "IT" is taken as TT."""
+    low = (name or "").lower()
+    key = re.sub(r"^(?:inj|tab|tb|cap)\b\.?|\d+(?:\.\d+)?\s*(?:cc|ml|mg)?\b|[\s.]", "", low)
+    if key == "it" and ((form or "").lower().startswith("inj") or low.startswith("inj")):
+        key = "tt"
+    return ABBREVIATIONS.get(key)
+
+
+def confirm_unclear(m: Dict[str, Any]) -> None:
+    """A name only the vision model read, on a line it said was unclear: the dictionary hit is a guess at a guess
+    ("Cefix" for an unreadable line), so the person confirms it instead of seeing "Matched"."""
+    from .medicine_db import chosen_product
+    if (m.pop("vision_unsure", False) and "prescription line" not in (m.get("evidence") or [])
+            and m.get("match_status") in ("matched", "known_brand")):
+        m["suggested_name"] = m.get("suggested_name") or chosen_product(m)
+        m["match_status"] = "verify"
+        m["notes"] = [*(m.get("notes") or []), "The handwriting on this line is unclear. Check the name "
+                      "with your doctor or pharmacist."]
+    if m.get("variant_mismatch") and not m.get("suggested_name"):
+        m["suggested_name"] = chosen_product(m)   # "Chymoral t" -> suggest "Chymoral Forte Tablet"
+
+
+def expand_abbreviation(m: Dict[str, Any]) -> None:
+    full = _abbreviation(m.get("name") or "", m.get("form"))
+    if full:
+        m["alternatives"] = list(dict.fromkeys([m["name"], *(m.get("alternatives") or [])]))
+        m["name"] = full
+
+
 def merge_vision(meds: List[Dict[str, Any]], vision_meds: List[Dict[str, Any]],
                  med_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Add the vision model's reading to the on-device medicines.
@@ -237,6 +274,18 @@ def merge_vision(meds: List[Dict[str, Any]], vision_meds: List[Dict[str, Any]],
     vision_meds = ocr_corrected(join_or_lines(vision_meds), med_rows)
     used = set()
     for v in vision_meds:
+        if _abbreviation(v["name"], v.get("form")):
+            # "TT" is too short to fuzzy-pair or to pass _name_like: same entry only if OCR read the same abbreviation
+            same = next((k for k, m in enumerate(meds) if k not in used and _abbreviation(m.get("name") or "", m.get("form")) == _abbreviation(v["name"], v.get("form"))), None)
+            if same is not None:
+                used.add(same)
+                meds[same].setdefault("evidence", []).append("vision model")
+            else:
+                meds.append({"name": v["name"], "alternatives": [], "checks": ["name"], "strength": v.get("strength"),
+                             "form": v.get("form"), "as_written": None, "vision_line": v.get("line"),
+                             "confidence": 0.6 if v.get("legible") else 0.4, "evidence": ["vision model"],
+                             "vision_unsure": not v.get("legible")})
+            continue
         if not _name_like(v["name"]):
             continue
         best, best_score = None, 0.0
@@ -264,7 +313,8 @@ def merge_vision(meds: List[Dict[str, Any]], vision_meds: List[Dict[str, Any]],
             continue
         meds.append({"name": v["name"], "alternatives": [], "checks": ["name"], "strength": v.get("strength"),
                      "form": v.get("form"), "as_written": None, "vision_line": v.get("line"),
-                     "confidence": 0.6 if v.get("legible") else 0.4, "evidence": ["vision model"]})
+                     "confidence": 0.6 if v.get("legible") else 0.4, "evidence": ["vision model"],
+                     "vision_unsure": not v.get("legible")})
     return meds
 
 
@@ -360,6 +410,8 @@ class PrescriptionPipeline:
             m.pop("block", None)
             if m.get("as_written") is None and m.get("vision_line"):
                 m["as_written"] = m["vision_line"]          # a line the on-device OCR missed, as the vision model read it
+        for m in meds:
+            expand_abbreviation(m)
         t = time.perf_counter()
         matched, match_notes = match_all(meds) if meds else ([], [])
         timings["match_ms"] = int((time.perf_counter() - t) * 1000)
@@ -377,13 +429,15 @@ class PrescriptionPipeline:
             # When the vision model listed medicines, an OCR-only name it did not read and the dictionary does not
             # confirm is usually noise or a second misreading of a medicine already listed. Left out, but named.
             unconfirmed = [m for m in matched if vis["medicines"] and "vision model" not in (m.get("evidence") or [])
-                           and m.get("match_status") not in ("matched", "known_brand")]
+                           and m.get("match_status") not in ("matched", "known_brand")
+                           and not (m.get("variant_mismatch") and (m.get("match_score") or 0) >= 95)]
             if unconfirmed:
                 matched = [m for m in matched if all(m is not u for u in unconfirmed)]
                 notes.append(VISION_LEFT_OUT.format(lines="; ".join(
                     f'"{m.get("as_written") or m.get("name")}"' for m in unconfirmed)))
         for m in matched:
             m.pop("vision_line", None)
+            confirm_unclear(m)
         for m in matched:
             if "BioBERT" in (m.get("evidence") or []) and m.get("match_status") != "matched":
                 note = generic_rescue(m, medicine_block(m, med_rows))

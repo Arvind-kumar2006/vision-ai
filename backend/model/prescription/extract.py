@@ -198,14 +198,35 @@ SECOND_ENTRY = re.compile(r"(?<=\S)\s*(?:[-—–•·*]+|\.)\s*(?=(?:T|C|Tab|Ca
                           r"|(?<=[A-Za-z0-9)])\.\s+(?=(?i:syrup|syp|syr|tab|tablet|cap|capsule|inj|injection)\b\.?\s*[A-Za-z]{3})")
 
 
+# A separate OCR box squeezed in at the right of a line that opens its own entry: "Tb. Chymoral", or OCR's
+# misreads of the handwritten "Tb." ("Bb.", "Th.", "Ib.").
+BOX_ENTRY = re.compile(r"^(?:Tab|Tb|Bb|Th|Ib|Cap|Syp|Syr|Inj)\s*[.:]\s*[A-Z][a-z]{3,}")
+
+
+def _box_cut(r: Dict[str, Any]) -> Optional[int]:
+    """Where a later box of the row starts a new entry, if the text before it is a line of its own (6+ letters,
+    so a margin word or tick is never split off)."""
+    boxes = r.get("boxes") or []
+    for b in boxes[1:]:
+        bt = (b.get("text") or "").strip()
+        i = r["text"].find(bt) if bt else -1
+        if i > 0 and BOX_ENTRY.match(bt) and len(re.sub(r"[^A-Za-z]", "", r["text"][:i])) >= 6:
+            return i
+    return None
+
+
 def split_merged_entries(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Rows holding two medicine entries are split in two. Only when the text before the split already opens a
-    medicine (a dosage form or number), so a margin word before "Tab. X" is never split off as its own row."""
+    medicine (a dosage form or number), so a margin word before "Tab. X" is never split off as its own row; or
+    when the second entry is its own OCR box opening with a dosage form (see _box_cut)."""
     out: List[Dict[str, Any]] = []
     for r in rows:
         text = r["text"]
         cuts = [m.start() for m in SECOND_ENTRY.finditer(text) if m.start() > 0]
-        if not cuts or not (FORM_START.search(_without_bullets(text[:cuts[0]]))
+        box_cut = _box_cut(r)
+        if box_cut is not None and box_cut not in cuts and not any(abs(c - box_cut) <= 2 for c in cuts):
+            cuts = sorted(cuts + [box_cut])
+        if not cuts or not (box_cut is not None or FORM_START.search(_without_bullets(text[:cuts[0]]))
                             or re.search(r"\b(?:t|c|tab|cap|syp|syr|inj)\s*[.:]", text[:cuts[0]], re.I)):
             out.append(r)
             continue
@@ -283,6 +304,7 @@ OCR_FIXES = [
     (re.compile(r"(?i)(?<![a-z0-9])s\s?mg\b"), "5mg"),                        # "smg" / "sng"-like -> "5mg"
     (re.compile(r"(?i)(?<![a-z0-9])sng\b"), "5mg"),
     (re.compile(r"(?i)\b[s5][o0][s5]\b"), "SOS"),                             # "So5", "S0S" -> "SOS"
+    (re.compile(r"(?<![A-Za-z0-9])(?:Tb|Bb|Th|Ib)\s*[.:]\s*(?=[A-Za-z]{3})"), "Tab. "),    # handwritten "Tb." read as "Bb.", "Th."
     (re.compile(r"(?<![A-Za-z0-9])[Gg]ap\s*[.:]\s*(?=[A-Z])"), "Cap. "),           # "Gap. Phexin" -> "Cap. Phexin"
     (re.compile(r"(?i)(?<![a-z0-9])i[nv][yj]\s*[.:]\s*(?=[a-z])"), "Inj. "),         # "INY.", "IvJ." -> "Inj."
     (re.compile(r"(?<![A-Za-z0-9])[Il|](?=\s*(?:days?|dys|weeks?|wks?|months?)\b)"), "1"),   # "-Iweek" -> "-1week"

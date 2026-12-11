@@ -371,6 +371,43 @@ def page_row(*boxes, y=0, h=40, conf=0.9):
             "box": [min(b["box"][0] for b in bs), y, max(b["box"][2] for b in bs), y + h]}
 
 
+class AbbreviationTests(unittest.TestCase):
+    """rx1: "Inj TT 0.5cc" (tetanus toxoid) was dropped: "TT" is too short for _name_like, and vision often reads "IT"."""
+
+    def test_short_names_expand(self):
+        from model.prescription.pipeline import _abbreviation
+        self.assertEqual(_abbreviation("Inj TT 0.5cc"), "Tetanus Toxoid")
+        self.assertEqual(_abbreviation("T.T."), "Tetanus Toxoid")
+        self.assertEqual(_abbreviation("IT", "injection"), "Tetanus Toxoid")
+        self.assertEqual(_abbreviation("Tab PCM 500mg"), "Paracetamol")
+        self.assertIsNone(_abbreviation("IT", "tablet"))
+        self.assertIsNone(_abbreviation("Tmt"))
+
+    def test_vision_tt_is_a_new_entry_not_paired_with_another_line(self):
+        from model.prescription.pipeline import merge_vision
+        meds = [{"name": "Ceon cox lod", "alternatives": [], "as_written": "Tab. Ceon cox lod", "evidence": ["prescription line"]}]
+        with mock.patch("model.prescription.pipeline.ocr_corrected", lambda v, r: v):
+            out = merge_vision(meds, [{"name": "TT", "strength": "0.5cc", "form": "injection", "legible": True}], [])
+        self.assertEqual([m["name"] for m in out], ["Ceon cox lod", "TT"])
+        self.assertEqual(out[1]["evidence"], ["vision model"])
+
+
+    def test_unclear_vision_only_name_is_confirmed_not_matched(self):
+        from model.prescription.pipeline import confirm_unclear
+        base = {"name": "Cefix", "match_status": "matched", "evidence": ["vision model"]}
+        with mock.patch("model.prescription.medicine_db.chosen_product", lambda m: "Cefix 200 Tablet"):
+            unsure = {**base, "vision_unsure": True}
+            confirm_unclear(unsure)
+            clear = {**base, "vision_unsure": False}
+            confirm_unclear(clear)
+            seen = {**base, "vision_unsure": True, "evidence": ["vision model", "prescription line"]}
+            confirm_unclear(seen)
+        self.assertEqual((unsure["match_status"], unsure["suggested_name"]), ("verify", "Cefix 200 Tablet"))
+        self.assertTrue(unsure["notes"])
+        self.assertEqual(clear["match_status"], "matched")
+        self.assertEqual(seen["match_status"], "matched")
+        self.assertNotIn("vision_unsure", unsure)
+
 class LayoutTests(unittest.TestCase):
     def test_blocks_and_margin_notes_in_different_layouts(self):
         from model.prescription.extract import build_blocks, format_blocks
@@ -829,6 +866,15 @@ class MergedRowTests(unittest.TestCase):
         self.assertEqual(split("- T. Ondem (4) BD D2-D4 —T. Ultracet BD x 5 days"),
                          ["- T. Ondem (4) BD D2-D4", "—T. Ultracet BD x 5 days"])
         self.assertEqual(split("after meals Tab. Augmentin 625mg"), ["after meals Tab. Augmentin 625mg"])
+
+    def test_entry_in_its_own_box_at_the_right_is_split(self):
+        from model.prescription.extract import split_merged_entries
+        box = lambda t, x: {"text": t, "box": [x, 0, x + 100, 20]}
+        row = {"text": "wel spurxzidy Bb. Chymoral t", "confidence": 0.8,
+               "boxes": [box("wel spurxzidy", 0), box("Bb. Chymoral", 300), box("t", 420)]}
+        self.assertEqual([r["text"] for r in split_merged_entries([row])], ["wel spurxzidy", "Bb. Chymoral t"])
+        margin = {"text": "Rx Tab. Augmentin", "confidence": 0.8, "boxes": [box("Rx", 0), box("Tab. Augmentin", 50)]}
+        self.assertEqual([r["text"] for r in split_merged_entries([margin])], ["Rx Tab. Augmentin"])
 
     def test_capsule_letter_without_its_dot_starts_the_section(self):
         kept, _ = lines_for_ai([{"text": t, "confidence": 0.9} for t in ["Age: 30 yrs", "C Neurokind plus",

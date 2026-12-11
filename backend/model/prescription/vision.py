@@ -42,7 +42,16 @@ Return ONLY one JSON object: {"medicines": [{"name": ..., "strength": ..., "form
 - line: the whole line as you read it.
 - legible: true if you can clearly read the name, false if you are guessing.
 One entry per medicine, in the written order. Do NOT include tests/investigations (CBC, X-ray), advice, diagnoses,
-complaints, the doctor's or patient's details. If the crop has no medicines, return {"medicines": []}."""
+complaints, the doctor's or patient's details. If the crop has no medicines, return {"medicines": []}.
+How to read the page:
+- Go line by line from top to bottom and do not skip any line. Doctors often number the medicines (1, 2, 3 or
+  circled numbers): every number is one entry, so return one entry per number and check that none is missing.
+- An entry can be squeezed in at the right end of another line or between lines (a later number written beside an
+  earlier one): read it as its own entry.
+- Short names are real medicines too: "Inj TT 0.5cc" (tetanus toxoid), "Tab PCM", "Inj B12". Keep the form word of
+  each line with that line only; never move "Inj" or "Tab" from one line to another.
+- If you can't read a name confidently, copy the letters you see and set legible to false; don't swap in a
+  better-known brand."""
 
 USER = "List the medicines written in this part of the prescription as JSON."
 
