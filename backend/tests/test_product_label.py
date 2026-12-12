@@ -91,6 +91,21 @@ class AllergenTests(unittest.TestCase):
             r = detect_allergens(ingredients_text=text)
             self.assertNotIn(not_allergen, keys(r["contains"]) | keys(r["may_contain"]), text)
 
+    def test_oats_do_not_imply_wheat_gluten_but_explicit_advisory_does(self):
+        ingredients = ("Rolled oats (42%), cut soy granules, milk, tomatoes, butter, parmesan cheese, "
+                       "cheddar cheese, cream, garlic, onion, carrot, basil, vegetable oil (sunflower seeds), "
+                       "oregano, salt, sugar, sesame seeds, nuts, spring onions")
+        declared = detect_allergens(
+            ingredients_text=ingredients,
+            contains_statement="Allergen advice: Contains sesame, soy, nuts and dairy products",
+        )
+        self.assertNotIn("wheat_gluten", keys(declared["contains"]) | keys(declared["may_contain"]))
+        self.assertTrue({"milk", "soy", "sesame", "tree_nuts"} <= keys(declared["contains"]))
+
+        advisory = detect_allergens(ingredients_text="Rolled oats, salt", may_contain_statement="May contain wheat")
+        self.assertNotIn("wheat_gluten", keys(advisory["contains"]))
+        self.assertIn("wheat_gluten", keys(advisory["may_contain"]))
+
     def test_words_that_must_not_trigger(self):
         # substrings of keywords: til in lentils/distilled, rai in raisins, malt in maltodextrin,
         # cream in cream of tartar, nut in nutritional

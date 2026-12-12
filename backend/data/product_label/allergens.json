@@ -3,7 +3,7 @@
  "_matching": {
   "keywords": "whole-word / whole-phrase match in the ingredients text, the 'contains' statement and the 'may contain' statement",
   "exclude_phrases": "if a keyword only occurs inside one of these phrases it does not count (e.g. 'peanut butter' is not milk)",
-  "may_contain": "keywords found in the 'may contain' statement, or after a may-contain marker inside the ingredients text, go to may_contain instead of contains",
+  "may_contain": "keywords found in the 'may contain' statement, or after a may-contain marker inside the ingredients text, go to may_contain instead of contains; oats alone do not imply wheat/gluten cross-contamination",
   "negation": "a keyword directly preceded by a negation marker ('free from milk', 'no added egg', 'non-dairy') or written as '<keyword>-free' / '<keyword> free' does not count"
  },
  "allergens": {
@@ -77,21 +77,13 @@
     "barley malt",
     "malt extract",
     "rye",
-    "oats",
-    "oat",
-    "oat flour",
     "durum"
    ],
    "exclude_phrases": [
     "gluten free",
     "gluten-free",
     "buckwheat"
-   ],
-   "notes": {
-    "oats": "Oats are often cross-contaminated with wheat; listed as a possible gluten source.",
-    "oat": "Oats are often cross-contaminated with wheat; listed as a possible gluten source.",
-    "oat flour": "Oats are often cross-contaminated with wheat; listed as a possible gluten source."
-   }
+    ]
   },
   "soy": {
    "label": "Soy",
